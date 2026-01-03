@@ -1,0 +1,2229 @@
+/* THEME VARIABLES */
+:root {
+    /* Background Colors */
+    --bg-body: #000000;
+    --bg-card: #1c1c1e;
+    
+    /* Text Colors */
+    --text-main: #F5F5F7;
+    --text-muted: #86868B;
+    
+    /* Glass Morphism */
+    --glass-bg: rgba(28, 28, 30, 0.65);
+    --glass-border: rgba(255, 255, 255, 0.1);
+    
+    /* Interactive Elements */
+    --card-hover: rgba(255, 255, 255, 0.08);
+    --input-bg: rgba(255, 255, 255, 0.08);
+    --input-focus: rgba(255, 255, 255, 0.12);
+    
+    /* Accent Colors */
+    --accent-blue: #0A84FF;
+    --accent-green: #30D158;
+    --accent-red: #FF453A;
+    --accent-orange: #FF9F0A;
+    --accent-purple: #BF5AF2;
+    --accent-yellow: #FFD60A;
+
+    /* Modal */
+    --modal-bg: #1c1c1e;
+    --modal-header: rgba(255, 255, 255, 0.03);
+
+    /* Toggle States */
+    --toggle-bg: #F5F5F7;
+    --toggle-text: #000000;
+
+    /* Mood Selection */
+    --mood-selected-bg: rgba(255, 255, 255, 0.2);
+    --mood-selected-border: transparent;
+
+    /* Kanban Columns */
+    --col-todo-bg: rgba(255, 59, 48, 0.05);
+    --col-prog-bg: rgba(10, 132, 255, 0.05);
+    --col-done-bg: rgba(48, 209, 88, 0.05);
+
+    /* Calendar */
+    --cal-hover: rgba(255, 255, 255, 0.1);
+    --cal-active: #0A84FF;
+
+    /* Tabs */
+    --tab-bg: rgba(118, 118, 128, 0.24);
+    --tab-active: #636366;
+    
+    /* Shadows */
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+    --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
+    --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.15);
+    --shadow-xl: 0 20px 25px rgba(0, 0, 0, 0.2);
+}
+
+[data-theme="light"] {
+    /* Background Colors */
+    --bg-body: #F2F2F7;
+    --bg-card: #FFFFFF;
+    
+    /* Text Colors */
+    --text-main: #1D1D1F;
+    --text-muted: #86868B;
+    
+    /* Glass Morphism */
+    --glass-bg: rgba(255, 255, 255, 0.75);
+    --glass-border: rgba(0, 0, 0, 0.05);
+    
+    /* Interactive Elements */
+    --card-hover: rgba(0, 0, 0, 0.03);
+    --input-bg: rgba(0, 0, 0, 0.05);
+    --input-focus: rgba(0, 0, 0, 0.08);
+    
+    /* Accent Colors */
+    --accent-blue: #0071E3;
+    --accent-green: #34C759;
+    --accent-red: #FF3B30;
+    --accent-orange: #FF9500;
+    --accent-purple: #AF52DE;
+    --accent-yellow: #FFCC00;
+
+    /* Modal */
+    --modal-bg: #FFFFFF;
+    --modal-header: #F5F5F7;
+
+    /* Toggle States */
+    --toggle-bg: #1D1D1F;
+    --toggle-text: #FFFFFF;
+
+    /* Mood Selection */
+    --mood-selected-bg: rgba(0, 0, 0, 0.05);
+    --mood-selected-border: #0071E3;
+
+    /* Kanban Columns */
+    --col-todo-bg: rgba(255, 59, 48, 0.03);
+    --col-prog-bg: rgba(0, 113, 227, 0.03);
+    --col-done-bg: rgba(52, 199, 89, 0.03);
+
+    /* Calendar */
+    --cal-hover: rgba(0, 0, 0, 0.05);
+    --cal-active: #0071E3;
+
+    /* Tabs */
+    --tab-bg: rgba(118, 118, 128, 0.12);
+    --tab-active: #FFFFFF;
+    
+    /* Shadows */
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.03);
+    --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.05);
+    --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.08);
+    --shadow-xl: 0 20px 25px rgba(0, 0, 0, 0.1);
+}
+
+/* Fix text-white in light mode */
+[data-theme="light"] .text-white {
+    color: var(--text-main) !important;
+}
+
+/* Fix bg-black in light mode */
+[data-theme="light"] .bg-black\/30,
+[data-theme="light"] .bg-black\/40,
+[data-theme="light"] .bg-black\/60 {
+    background-color: rgba(0, 0, 0, 0.3) !important;
+}
+
+/* Fix hardcoded dark backgrounds in light mode */
+[data-theme="light"] .bg-\[\#1c1c1e\] {
+    background-color: var(--bg-card) !important;
+}
+
+/* Fix select options in modals - light mode */
+[data-theme="light"] option {
+    background-color: var(--bg-card) !important;
+    color: var(--text-main) !important;
+}
+
+/* Fix borders in light mode */
+[data-theme="light"] .border-white\/5,
+[data-theme="light"] .border-white\/10,
+[data-theme="light"] .border-white\/20 {
+    border-color: rgba(0, 0, 0, 0.1) !important;
+}
+
+/* Fix bg-white in light mode hover states */
+[data-theme="light"] .hover\:bg-white\/5:hover,
+[data-theme="light"] .hover\:bg-white\/10:hover,
+[data-theme="light"] .hover\:bg-white\/15:hover,
+[data-theme="light"] .hover\:bg-white\/20:hover {
+    background-color: rgba(0, 0, 0, 0.05) !important;
+}
+
+/* Fix placeholders in light mode */
+[data-theme="light"] input::placeholder,
+[data-theme="light"] textarea::placeholder {
+    color: var(--text-muted) !important;
+    opacity: 0.6;
+}
+
+/* Fix white/5, white/10 backgrounds in light mode */
+[data-theme="light"] .bg-white\/5 {
+    background-color: rgba(0, 0, 0, 0.05) !important;
+}
+
+[data-theme="light"] .bg-white\/10 {
+    background-color: rgba(0, 0, 0, 0.08) !important;
+}
+
+[data-theme="light"] .bg-white\/15 {
+    background-color: rgba(0, 0, 0, 0.1) !important;
+}
+
+[data-theme="light"] .bg-white\/20 {
+    background-color: rgba(0, 0, 0, 0.12) !important;
+}
+
+/* Fix account type selector - peer-checked states in light mode */
+[data-theme="light"] .peer:checked ~ div {
+    background-color: inherit !important;
+}
+
+[data-theme="light"] input[name="acc_type"][value="live"]:checked ~ div {
+    background-color: rgba(52, 199, 89, 0.2) !important;
+    border-color: rgba(52, 199, 89, 0.6) !important;
+}
+
+[data-theme="light"] input[name="acc_type"][value="funded"]:checked ~ div {
+    background-color: rgba(0, 113, 227, 0.2) !important;
+    border-color: rgba(0, 113, 227, 0.6) !important;
+}
+
+[data-theme="light"] input[name="acc_type"][value="challenge"]:checked ~ div {
+    background-color: rgba(255, 149, 0, 0.2) !important;
+    border-color: rgba(255, 149, 0, 0.6) !important;
+}
+
+/* Light mode - Card gradienti premium */
+[data-theme="light"] .card-apple {
+    background: linear-gradient(135deg, #FFFFFF 0%, rgba(245, 245, 247, 0.98) 100%);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04),
+                0 1px 2px rgba(0, 0, 0, 0.06),
+                inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+[data-theme="light"] .card-apple::before {
+    background: linear-gradient(90deg, transparent, rgba(0, 113, 227, 0.15), transparent);
+}
+
+[data-theme="light"] .card-apple:hover {
+    background: linear-gradient(135deg, #FFFFFF 0%, rgba(250, 250, 252, 1) 100%);
+    box-shadow: 0 20px 40px -10px rgba(0, 113, 227, 0.15),
+                0 8px 16px rgba(0, 0, 0, 0.08),
+                0 0 0 1px var(--accent-blue),
+                inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+/* Light mode - Modal premium */
+[data-theme="light"] .modal-clean {
+    background: linear-gradient(180deg, #FFFFFF 0%, rgba(250, 250, 252, 1) 100%);
+    box-shadow: 0 50px 100px -20px rgba(0, 0, 0, 0.2),
+                0 0 0 1px rgba(0, 0, 0, 0.08),
+                inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+/* Light mode - Input gradienti */
+[data-theme="light"] input,
+[data-theme="light"] select,
+[data-theme="light"] textarea {
+    background: linear-gradient(135deg, rgba(0, 0, 0, 0.04) 0%, rgba(0, 0, 0, 0.02) 100%);
+    border-color: rgba(0, 0, 0, 0.08);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+[data-theme="light"] input:focus,
+[data-theme="light"] select:focus,
+[data-theme="light"] textarea:focus {
+    background: linear-gradient(135deg, rgba(0, 0, 0, 0.06) 0%, rgba(0, 0, 0, 0.03) 100%);
+    box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.1),
+                0 4px 12px -4px rgba(0, 113, 227, 0.2),
+                inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+/* Light mode - Stat boxes premium */
+[data-theme="light"] .stat-box {
+    background: linear-gradient(135deg, #FFFFFF 0%, rgba(248, 248, 250, 1) 100%);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04),
+                inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+[data-theme="light"] .stat-box::before {
+    background: linear-gradient(90deg, transparent, rgba(0, 113, 227, 0.2), transparent);
+}
+
+[data-theme="light"] .stat-box:hover {
+    box-shadow: 0 8px 20px rgba(0, 113, 227, 0.12),
+                0 4px 8px rgba(0, 0, 0, 0.06),
+                inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+/* Light mode - Dock premium */
+[data-theme="light"] .dock-container {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(245, 245, 247, 0.98) 100%);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08),
+                0 20px 40px rgba(0, 0, 0, 0.15),
+                inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+[data-theme="light"] .dock-icon.active {
+    background: linear-gradient(135deg, rgba(0, 113, 227, 0.15) 0%, rgba(0, 113, 227, 0.08) 100%);
+    box-shadow: 0 4px 12px rgba(0, 113, 227, 0.25),
+                0 0 0 1px rgba(0, 113, 227, 0.2),
+                inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+/* Light mode - Glass effect premium */
+[data-theme="light"] .glass {
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(30px) saturate(180%) brightness(1.1);
+    -webkit-backdrop-filter: blur(30px) saturate(180%) brightness(1.1);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08),
+                inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+/* Light mode - Review cards premium */
+[data-theme="light"] .review-hero-card {
+    background: linear-gradient(135deg, #FFFFFF 0%, rgba(248, 248, 252, 1) 100%);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06),
+                inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+[data-theme="light"] .review-hero-card::before {
+    background: linear-gradient(90deg, transparent, rgba(0, 113, 227, 0.3), transparent);
+}
+
+[data-theme="light"] .review-hero-card:hover {
+    background: linear-gradient(135deg, #FFFFFF 0%, rgba(252, 252, 254, 1) 100%);
+    box-shadow: 0 16px 48px rgba(0, 113, 227, 0.2),
+                0 0 0 1px var(--accent-blue),
+                inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+/* Light mode - Todo columns premium */
+[data-theme="light"] .todo-col {
+    background: linear-gradient(135deg, #FFFFFF 0%, rgba(250, 250, 252, 1) 100%);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05),
+                inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+/* Light mode - Calendar premium */
+[data-theme="light"] .calendar-day:hover {
+    background: linear-gradient(135deg, rgba(0, 113, 227, 0.08) 0%, rgba(0, 113, 227, 0.04) 100%);
+    box-shadow: 0 2px 8px rgba(0, 113, 227, 0.15),
+                inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+[data-theme="light"] .calendar-day.today {
+    background: linear-gradient(135deg, var(--accent-blue) 0%, rgba(0, 113, 227, 0.9) 100%);
+    box-shadow: 0 0 0 2px rgba(0, 113, 227, 0.2),
+                0 4px 12px rgba(0, 113, 227, 0.3),
+                inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+/* Light mode - Kanban columns premium */
+[data-theme="light"] .kanban-col-todo {
+    background: linear-gradient(135deg, rgba(255, 59, 48, 0.04) 0%, rgba(255, 59, 48, 0.01) 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+[data-theme="light"] .kanban-col-prog {
+    background: linear-gradient(135deg, rgba(0, 113, 227, 0.04) 0%, rgba(0, 113, 227, 0.01) 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+[data-theme="light"] .kanban-col-done {
+    background: linear-gradient(135deg, rgba(52, 199, 89, 0.04) 0%, rgba(52, 199, 89, 0.01) 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+/* Light mode - Review meta pills premium */
+[data-theme="light"] .review-meta-pill {
+    background: linear-gradient(135deg, rgba(0, 0, 0, 0.05) 0%, rgba(0, 0, 0, 0.02) 100%);
+    border-color: rgba(0, 0, 0, 0.08);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+/* Light mode - Buttons premium */
+[data-theme="light"] button:not(:disabled):hover {
+    box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.15),
+                0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+
+[data-theme="light"] button::after {
+    background: rgba(0, 113, 227, 0.3);
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: var(--bg-body);
+    color: var(--text-main);
+    transition: background-color 0.2s ease, color 0.2s ease;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
+    overscroll-behavior-y: none;
+}
+
+/* Global button animations */
+button {
+    position: relative;
+    overflow: hidden;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    will-change: transform;
+}
+
+button:not(:disabled):hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 16px -4px rgba(0, 0, 0, 0.3),
+                0 0 0 1px rgba(255, 255, 255, 0.05);
+    filter: brightness(1.1);
+}
+
+button:not(:disabled):active {
+    transform: translateY(0);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2),
+                0 0 0 1px rgba(255, 255, 255, 0.05);
+    filter: brightness(0.95);
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+    width: 0px;
+    background: transparent;
+}
+
+.glass {
+    background: var(--glass-bg);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid var(--glass-border);
+    position: relative;
+    overflow: hidden;
+}
+
+/* Apple Style Cards */
+.card-apple {
+    background: linear-gradient(135deg, var(--bg-card) 0%, rgba(28, 28, 30, 0.95) 100%);
+    border-radius: 24px;
+    border: 1px solid var(--glass-border);
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    will-change: transform;
+    animation: cardFadeIn 0.6s cubic-bezier(0.4, 0, 0.2, 1) backwards;
+    position: relative;
+    overflow: hidden;
+}
+
+.card-apple::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+    opacity: 0;
+    transition: opacity 0.4s ease;
+}
+
+.card-apple:hover::before {
+    opacity: 1;
+}
+
+.card-apple:hover {
+    transform: translateY(-8px) scale(1.02);
+    box-shadow: 0 20px 60px -10px rgba(0, 0, 0, 0.5), 
+                0 0 0 1px rgba(255, 255, 255, 0.1),
+                inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    z-index: 10;
+}
+
+.card-apple:active {
+    transform: translateY(-4px) scale(1.01);
+}
+
+/* Stagger animation for dashboard cards */
+.grid > .card-apple:nth-child(1) { animation-delay: 0.05s; }
+.grid > .card-apple:nth-child(2) { animation-delay: 0.1s; }
+.grid > .card-apple:nth-child(3) { animation-delay: 0.15s; }
+.grid > .card-apple:nth-child(4) { animation-delay: 0.2s; }
+.grid > .card-apple:nth-child(5) { animation-delay: 0.25s; }
+.grid > .card-apple:nth-child(6) { animation-delay: 0.3s; }
+
+@keyframes cardFadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(30px) scale(0.95);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* Modal Clean */
+.modal-clean {
+    background: linear-gradient(180deg, var(--modal-bg) 0%, rgba(28, 28, 30, 0.98) 100%);
+    border: 1px solid var(--glass-border);
+    border-radius: 28px;
+    overflow: hidden;
+    box-shadow: 0 50px 100px -20px rgba(0, 0, 0, 0.6),
+                0 0 0 1px rgba(255, 255, 255, 0.05),
+                inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    animation: modalZoomIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes modalZoomIn {
+    from {
+        opacity: 0;
+        transform: scale(0.9);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+/* Modal overlay animation */
+#modal-overlay {
+    animation: fadeInOverlay 0.3s ease-out;
+}
+
+@keyframes fadeInOverlay {
+    from {
+        opacity: 0;
+        backdrop-filter: blur(0);
+    }
+    to {
+        opacity: 1;
+        backdrop-filter: blur(8px);
+    }
+}
+
+/* Mobile modal optimizations */
+@media (max-width: 768px) {
+    .modal-clean {
+        max-height: 85vh !important;
+        max-width: 95vw !important;
+        margin: 0 auto;
+        border-radius: 20px;
+    }
+
+    /* Modal backdrop - migliora performance */
+    .fixed.inset-0.z-50 {
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+    }
+
+    /* Modal content con scroll ottimizzato */
+    .modal-clean > div {
+        max-height: calc(85vh - 4rem);
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    /* Spazio per input per evitare che la tastiera copra i campi */
+    .modal-clean input:focus,
+    .modal-clean textarea:focus,
+    .modal-clean select:focus {
+        scroll-margin-bottom: 150px;
+    }
+}
+
+/* Mobile-friendly form inputs */
+@media (max-width: 768px) {
+    /* Evita zoom automatico su iOS quando il font è < 16px */
+    input,
+    select,
+    textarea,
+    button {
+        font-size: 16px !important;
+    }
+
+    /* Aumenta area touch per checkbox e radio */
+    input[type="checkbox"],
+    input[type="radio"] {
+        width: 24px !important;
+        height: 24px !important;
+        cursor: pointer;
+    }
+
+    /* Miglior spacing per form labels */
+    label {
+        margin-bottom: 0.5rem;
+        display: block;
+        font-weight: 500;
+    }
+
+    /* Dropdown più touch-friendly */
+    select {
+        padding: 0.75rem !important;
+        appearance: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23F5F5F7' d='M6 9L1 4h10z'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 1rem center;
+        padding-right: 3rem !important;
+    }
+
+    /* Date inputs più grandi */
+    input[type="date"],
+    input[type="time"],
+    input[type="datetime-local"] {
+        padding: 0.875rem !important;
+        min-height: 48px;
+    }
+}
+
+/* Inputs */
+input,
+select,
+textarea {
+    background: linear-gradient(135deg, var(--input-bg) 0%, rgba(255, 255, 255, 0.05) 100%);
+    border: 1px solid var(--glass-border);
+    color: var(--text-main);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    border-radius: 14px;
+    will-change: transform;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+    outline: none;
+    background: linear-gradient(135deg, var(--input-focus) 0%, rgba(255, 255, 255, 0.08) 100%);
+    border-color: var(--accent-blue);
+    transform: scale(1.01);
+    box-shadow: 0 0 0 4px rgba(10, 132, 255, 0.15),
+                0 8px 16px -4px rgba(10, 132, 255, 0.2),
+                inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+/* High Contrast Radio/Toggle Logic */
+.status-radio:checked+div,
+.review-toggle-radio:checked+div,
+.tab-radio:checked+div {
+    background-color: var(--toggle-bg) !important;
+    color: var(--toggle-text) !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(255, 255, 255, 0.1);
+    font-weight: 700;
+    transform: scale(1.02);
+    transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Account Select Buttons logic */
+.account-select-btn.active {
+    background-color: var(--toggle-bg);
+    color: var(--toggle-text);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+/* Mood Button Selected State */
+.mood-btn {
+    transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    border: 2px solid transparent;
+}
+
+.mood-btn.selected {
+    transform: scale(1.2);
+    background-color: var(--mood-selected-bg);
+    border-color: var(--mood-selected-border);
+}
+
+/* Modern Stars */
+.star-rating i {
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.2s ease;
+    cursor: pointer;
+}
+
+.star-rating i:hover {
+    transform: scale(1.3) rotate(15deg);
+    filter: drop-shadow(0 0 8px currentColor);
+}
+
+.star-rating i:active {
+    transform: scale(1.1);
+}
+
+/* Account Selector Button */
+.account-pill {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    white-space: nowrap;
+    will-change: transform;
+}
+
+.account-pill.active {
+    background-color: var(--toggle-bg);
+    color: var(--toggle-text);
+    font-weight: 700;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(255, 255, 255, 0.05);
+    transform: scale(1.05);
+}
+
+.account-pill:not(.active):hover {
+    background-color: var(--input-bg);
+    color: var(--text-main);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+/* NEW: Journal Tab Filters */
+.filter-tab-container {
+    background: var(--input-bg);
+    padding: 4px;
+    border-radius: 12px;
+    display: inline-flex;
+    gap: 2px;
+}
+
+.filter-tab {
+    padding: 6px 16px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    transition: all 0.2s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.filter-tab:hover {
+    color: var(--text-main);
+}
+
+.filter-tab.active {
+    background-color: var(--toggle-bg);
+    color: var(--toggle-text);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+/* NEW: Icon Radio Buttons for ToDo */
+.icon-radio-label {
+    cursor: pointer;
+    transition: all 0.2s;
+    border: 1px solid transparent;
+}
+
+.icon-radio:checked+div {
+    background-color: var(--toggle-bg);
+    color: var(--toggle-text);
+    border-color: var(--accent-blue);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    transform: translateY(-2px);
+}
+
+/* Dock */
+.dock-container {
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1),
+                0 30px 60px rgba(0, 0, 0, 0.5),
+                inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    background: linear-gradient(180deg, rgba(28, 28, 30, 0.85) 0%, rgba(20, 20, 20, 0.9) 100%);
+    backdrop-filter: blur(30px) saturate(180%);
+    -webkit-backdrop-filter: blur(30px) saturate(180%);
+    max-width: 95vw;
+    overflow-x: auto;
+    justify-content: flex-start;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    animation: slideUpDock 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.dock-container::-webkit-scrollbar {
+    display: none;
+}
+
+.dock-icon {
+    transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    flex-shrink: 0;
+    will-change: transform;
+}
+
+.dock-icon.active {
+    color: var(--text-main);
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.1) 100%);
+    box-shadow: 0 8px 24px rgba(10, 132, 255, 0.3),
+                0 0 0 1px rgba(255, 255, 255, 0.15),
+                inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    transform: scale(1.1);
+}
+
+.dock-icon.active:hover {
+    transform: scale(1.1);
+}
+
+.dock-icon:not(.active):hover {
+    transform: scale(1.15);
+    background: rgba(255, 255, 255, 0.1);
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
+}
+
+@keyframes slideUpDock {
+    from {
+        transform: translateY(100px);
+        opacity: 0;
+    }
+    to {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+/* Payout Modal Button Active Style (NEW) */
+.payout-acc-btn {
+    transition: all 0.2s ease;
+    border: 2px solid transparent;
+}
+.payout-acc-btn.active {
+    background-color: var(--accent-blue) !important;
+    color: white !important;
+    border-color: var(--accent-blue);
+    box-shadow: 0 4px 10px rgba(10, 132, 255, 0.3);
+}
+
+/* =========================================
+   4. ANIMATIONS (Aggiornato per Splash Screen)
+   ========================================= */
+
+/* Fade In generico */
+@keyframes fade-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.fade-in {
+    animation: fade-in 0.3s ease-out forwards;
+    will-change: opacity, transform;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Slide Up (per la Nav Bar quando si clicca Inizia) */
+@keyframes slide-up {
+    from {
+        transform: translate(-50%, 100%);
+        opacity: 0;
+    }
+    to {
+        transform: translate(-50%, 0);
+        opacity: 1;
+    }
+}
+
+/* Utility generica per nascondere elementi (usata da JS) */
+.hidden {
+    display: none !important;
+}
+
+/* List items animation */
+.space-y-2 > div,
+.space-y-3 > div,
+.space-y-4 > div {
+    animation: slideInFromLeft 0.4s cubic-bezier(0.4, 0, 0.2, 1) backwards;
+}
+
+.space-y-2 > div:nth-child(1) { animation-delay: 0.05s; }
+.space-y-2 > div:nth-child(2) { animation-delay: 0.1s; }
+.space-y-2 > div:nth-child(3) { animation-delay: 0.15s; }
+.space-y-2 > div:nth-child(4) { animation-delay: 0.2s; }
+.space-y-2 > div:nth-child(5) { animation-delay: 0.25s; }
+.space-y-2 > div:nth-child(6) { animation-delay: 0.3s; }
+.space-y-2 > div:nth-child(7) { animation-delay: 0.35s; }
+.space-y-2 > div:nth-child(8) { animation-delay: 0.4s; }
+.space-y-2 > div:nth-child(9) { animation-delay: 0.45s; }
+.space-y-2 > div:nth-child(10) { animation-delay: 0.5s; }
+
+@keyframes slideInFromLeft {
+    from {
+        opacity: 0;
+        transform: translateX(-30px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+/* Trade card hover effects */
+.group.flex.items-center.justify-between {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    will-change: transform;
+}
+
+.group.flex.items-center.justify-between:hover {
+    transform: translateX(4px);
+    box-shadow: -4px 0 0 0 var(--accent-blue), 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+/* Review Page Specifics */
+.kanban-col {
+    border-radius: 28px;
+    padding: 20px;
+    padding-top: 24px;
+    /* FIX HOVER CLIPPING */
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 300px;
+    border: 1px solid var(--glass-border);
+    position: relative;
+    overflow: hidden;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.kanban-col::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    opacity: 0.6;
+}
+
+.kanban-col-todo {
+    background: linear-gradient(135deg, var(--col-todo-bg) 0%, rgba(255, 59, 48, 0.02) 100%);
+}
+
+.kanban-col-todo::before {
+    background: linear-gradient(90deg, transparent, var(--accent-red), transparent);
+}
+
+.kanban-col-prog {
+    background: linear-gradient(135deg, var(--col-prog-bg) 0%, rgba(10, 132, 255, 0.02) 100%);
+}
+
+.kanban-col-prog::before {
+    background: linear-gradient(90deg, transparent, var(--accent-blue), transparent);
+}
+
+.kanban-col-done {
+    background: linear-gradient(135deg, var(--col-done-bg) 0%, rgba(48, 209, 88, 0.02) 100%);
+}
+
+.kanban-col-done::before {
+    background: linear-gradient(90deg, transparent, var(--accent-green), transparent);
+}
+
+.review-hero-card {
+    background: linear-gradient(135deg, var(--bg-card) 0%, rgba(28, 28, 30, 0.95) 100%);
+    border-radius: 28px;
+    padding: 28px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    border: 1px solid var(--glass-border);
+    position: relative;
+    overflow: hidden;
+    transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: transform;
+}
+
+.review-hero-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, transparent, rgba(10, 132, 255, 0.5), transparent);
+    opacity: 0;
+    transition: opacity 0.4s ease;
+}
+
+.review-hero-card:hover::before {
+    opacity: 1;
+}
+
+.review-hero-card:hover {
+    transform: translateY(-8px) scale(1.02);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.3),
+                0 0 0 1px var(--accent-blue),
+                inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    border-color: var(--accent-blue);
+    background: linear-gradient(135deg, var(--bg-card) 0%, rgba(40, 40, 42, 0.98) 100%);
+}
+
+.review-hero-card:active {
+    transform: translateY(-4px) scale(1.01);
+}
+
+.review-quote {
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: 1.5;
+    color: var(--text-main);
+    letter-spacing: -0.01em;
+}
+
+.review-meta-pill {
+    background: linear-gradient(135deg, var(--input-bg) 0%, rgba(255, 255, 255, 0.05) 100%);
+    padding: 0 12px;
+    height: 30px;
+    border-radius: 100px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--glass-border);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* ToDo Column Styles */
+.todo-col {
+    min-height: 500px;
+    width: 280px;
+    min-width: 280px;
+    flex-shrink: 0;
+    border-radius: 28px;
+    background: linear-gradient(135deg, var(--bg-card) 0%, rgba(28, 28, 30, 0.95) 100%);
+    border: 1px solid var(--glass-border);
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 20px;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.1),
+                inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    /* Avoid cutoff at bottom */
+}
+
+/* Scroll container padding for shadows */
+.todo-scroll-container {
+    padding: 10px;
+}
+
+/* Stats Card (Journal) */
+.stat-box {
+    background: linear-gradient(135deg, var(--bg-card) 0%, rgba(28, 28, 30, 0.9) 100%);
+    border: 1px solid var(--glass-border);
+    border-radius: 20px;
+    padding: 20px;
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    will-change: transform;
+    animation: statBoxFadeIn 0.5s ease-out backwards;
+    position: relative;
+    overflow: hidden;
+}
+
+.stat-box::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(10, 132, 255, 0.3), transparent);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.stat-box:hover::before {
+    opacity: 1;
+}
+
+.stat-box:nth-child(1) { animation-delay: 0.1s; }
+.stat-box:nth-child(2) { animation-delay: 0.2s; }
+.stat-box:nth-child(3) { animation-delay: 0.3s; }
+.stat-box:nth-child(4) { animation-delay: 0.4s; }
+
+.stat-box:hover {
+    transform: translateY(-4px) scale(1.03);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.15);
+    border-color: var(--accent-blue);
+}
+
+@keyframes statBoxFadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Calendar Styles */
+.calendar-day {
+    aspect-ratio: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    will-change: transform;
+}
+
+.calendar-day:hover {
+    background: linear-gradient(135deg, var(--cal-hover) 0%, rgba(255, 255, 255, 0.05) 100%);
+    transform: scale(1.15);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15),
+                inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.calendar-day.today {
+    background: linear-gradient(135deg, var(--accent-blue) 0%, rgba(10, 132, 255, 0.8) 100%);
+    border: none;
+    box-shadow: 0 0 0 2px rgba(10, 132, 255, 0.3),
+                0 4px 16px rgba(10, 132, 255, 0.4),
+                inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    animation: pulse 2s infinite;
+}
+
+.calendar-day.selected {
+    background-color: var(--accent-blue);
+    color: white;
+    transform: scale(1.1);
+    box-shadow: 0 4px 12px rgba(10, 132, 255, 0.4);
+}
+
+.cal-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    margin-top: 2px;
+    animation: dotPulse 2s infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(10, 132, 255, 0.4); }
+    50% { box-shadow: 0 0 0 4px rgba(10, 132, 255, 0); }
+}
+
+@keyframes dotPulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.2); opacity: 0.8; }
+}
+
+/* Language Toggle Buttons */
+.lang-btn {
+    min-width: 36px;
+    min-height: 28px;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.5rem;
+    transition: all 0.2s ease;
+    color: var(--text-muted);
+    background: transparent;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid transparent;
+}
+
+.lang-btn.active {
+    color: white;
+    background: var(--accent-blue);
+    border-color: var(--accent-blue);
+}
+
+.lang-btn:hover:not(.active) {
+    color: var(--text-main);
+    background: var(--input-bg);
+}
+
+/* ============================================
+   MOBILE OPTIMIZATIONS - RESPONSIVE DESIGN
+   ============================================ */
+
+@media (max-width: 768px) {
+
+    /* === GLOBAL MOBILE IMPROVEMENTS === */
+
+    /* Main content padding reduction */
+    #main-content {
+        padding-left: 1rem !important;
+        padding-right: 1rem !important;
+        padding-top: 5rem !important;
+        padding-bottom: 10rem !important;
+    }
+
+    /* Typography scaling */
+    h1 {
+        font-size: 2rem !important;
+    }
+
+    h2 {
+        font-size: 1.75rem !important;
+    }
+
+    h3 {
+        font-size: 1.25rem !important;
+    }
+
+    /* === HEADER === */
+    header {
+        padding-top: 0.75rem !important;
+        padding-bottom: 0.75rem !important;
+    }
+
+    header .glass {
+        padding: 0.5rem 0.75rem !important;
+    }
+
+    header h1 {
+        font-size: 0.875rem !important;
+    }
+
+    header .w-8.h-8 {
+        width: 1.75rem !important;
+        height: 1.75rem !important;
+    }
+
+    /* === BOTTOM NAVIGATION === */
+    nav.fixed.bottom-8 {
+        bottom: 1rem !important;
+        padding-left: 0.5rem;
+        padding-right: 0.5rem;
+    }
+
+    .dock-container {
+        padding: 0.375rem !important;
+        gap: 0.25rem !important;
+    }
+
+    .dock-icon {
+        width: 2.75rem !important;
+        height: 2.75rem !important;
+    }
+
+    .dock-icon i {
+        font-size: 1.25rem !important;
+    }
+
+    /* Draft button */
+    #draft-alert {
+        width: 2.75rem !important;
+        height: 2.75rem !important;
+    }
+
+    /* === MODALS === */
+    .modal-clean {
+        max-width: 100% !important;
+        margin: 0.5rem !important;
+        max-height: 95vh !important;
+    }
+
+    /* Modal Trade */
+    #modal-trade .px-6 {
+        padding-left: 1rem !important;
+        padding-right: 1rem !important;
+    }
+
+    #modal-trade .p-6,
+    #modal-trade .md\:p-8 {
+        padding: 1rem !important;
+    }
+
+    /* Stack form columns on mobile */
+    #trade-form.grid.md\:grid-cols-12 {
+        grid-template-columns: 1fr !important;
+    }
+
+    #trade-form .md\:col-span-8,
+    #trade-form .md\:col-span-4 {
+        grid-column: span 1 !important;
+    }
+
+    /* Make buttons full width on mobile */
+    #modal-trade .flex.justify-end {
+        flex-direction: column !important;
+    }
+
+    #modal-trade .flex.justify-end button {
+        width: 100% !important;
+    }
+
+    /* Modal Review */
+    #modal-review .p-8 {
+        padding: 1rem !important;
+    }
+
+    #modal-review .grid.md\:grid-cols-3 {
+        grid-template-columns: 1fr !important;
+    }
+
+    /* Modal Todo */
+    #modal-todo .grid.grid-cols-2 {
+        grid-template-columns: 1fr !important;
+    }
+
+    /* Modal Account */
+    #modal-account .grid.grid-cols-2 {
+        grid-template-columns: 1fr !important;
+    }
+
+    /* === CARDS === */
+    .card-apple {
+        border-radius: 1rem !important;
+    }
+
+    .card-apple:hover {
+        transform: scale(1.01) !important;
+    }
+
+    /* === DASHBOARD === */
+
+    /* Header section */
+    .flex.flex-col.md\:flex-row.justify-between.items-start.md\:items-end {
+        flex-direction: column !important;
+        align-items: flex-start !important;
+    }
+
+    /* Stats grid - 2 columns on mobile */
+    .grid.grid-cols-1.md\:grid-cols-4 {
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 0.75rem !important;
+    }
+
+    /* Chart takes full width */
+    .grid.grid-cols-1.md\:grid-cols-4 .md\:col-span-3 {
+        grid-column: span 2 !important;
+    }
+
+    /* Calendar takes full width */
+    .grid.grid-cols-1.md\:grid-cols-4>div:last-child {
+        grid-column: span 2 !important;
+    }
+
+    /* Account pills scroll */
+    .account-pill {
+        font-size: 0.75rem !important;
+        padding: 0.375rem 0.75rem !important;
+    }
+
+    /* Migliora scroll orizzontale per contenuti larghi */
+    .overflow-x-auto {
+        scroll-snap-type: x proximity;
+        scroll-padding: 0 1rem;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none; /* Firefox */
+    }
+
+    .overflow-x-auto::-webkit-scrollbar {
+        display: none; /* Chrome, Safari */
+    }
+
+    .overflow-x-auto > * {
+        scroll-snap-align: start;
+    }
+
+    /* Cards più compatte su mobile */
+    .card-apple {
+        border-radius: 16px;
+    }
+
+    /* Riduce padding interno delle cards */
+    .card-apple .p-6,
+    .card-apple .p-8 {
+        padding: 1rem !important;
+    }
+
+    /* Migliora leggibilità testo piccolo */
+    .text-xs {
+        font-size: 0.8125rem !important;
+        line-height: 1.25rem !important;
+    }
+
+    .text-sm {
+        font-size: 0.875rem !important;
+        line-height: 1.375rem !important;
+    }
+
+    /* === JOURNAL === */
+
+    /* Stats boxes - 2 columns */
+    .grid.grid-cols-2.md\:grid-cols-4 {
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 0.5rem !important;
+    }
+
+    .stat-box {
+        padding: 0.75rem !important;
+    }
+
+    /* Filters stack vertically */
+    .flex.flex-wrap.gap-3 {
+        flex-direction: column !important;
+        width: 100% !important;
+    }
+
+    .flex.flex-wrap.gap-3 select,
+    .flex.flex-wrap.gap-3 button {
+        width: 100% !important;
+    }
+
+    /* Trade list items */
+    .group.flex.items-center.justify-between.p-4 {
+        padding: 0.75rem !important;
+    }
+
+    /* Always show edit/delete buttons on mobile (no hover) */
+    .group-hover\:opacity-100 {
+        opacity: 100 !important;
+    }
+
+    /* === REVIEW (KANBAN) === */
+
+    /* Kanban columns narrower and full-viewport width */
+    .kanban-col {
+        min-width: 85vw !important;
+        max-width: 85vw !important;
+        padding: 0.75rem !important;
+    }
+
+    /* Review cards more compact */
+    .review-hero-card {
+        padding: 1rem !important;
+    }
+
+    /* Toggle buttons */
+    .flex.p-1.rounded-2xl button {
+        padding: 0.625rem 1rem !important;
+        font-size: 0.75rem !important;
+    }
+
+    /* === TODO === */
+
+    /* Weekly goals - 1 column */
+    .grid.grid-cols-1.sm\:grid-cols-2.xl\:grid-cols-3 {
+        grid-template-columns: 1fr !important;
+    }
+
+    /* Todo columns - full viewport width */
+    .todo-col {
+        min-width: 85vw !important;
+        width: 85vw !important;
+        padding: 0.75rem !important;
+    }
+
+    /* Todo scroll container */
+    .todo-scroll-container {
+        padding: 0.5rem !important;
+    }
+
+    /* === NEWS === */
+
+    /* News grid - 1 column */
+    .grid.grid-cols-1.md\:grid-cols-3.lg\:grid-cols-4 {
+        grid-template-columns: 1fr !important;
+    }
+
+    .grid.grid-cols-1.md\:grid-cols-3.lg\:grid-cols-4 .md\:col-span-2,
+    .grid.grid-cols-1.md\:grid-cols-3.lg\:grid-cols-4 .lg\:col-span-2 {
+        grid-column: span 1 !important;
+    }
+
+    .grid.grid-cols-1.md\:grid-cols-3 {
+        grid-template-columns: 1fr !important;
+    }
+
+    /* === ACCOUNTS === */
+
+    /* Account cards - 1 column */
+    .grid.grid-cols-1.md\:grid-cols-2 {
+        grid-template-columns: 1fr !important;
+    }
+
+    /* === TOUCH TARGETS === */
+
+    /* Minimum 44x44px touch targets */
+    button {
+        min-height: 44px;
+    }
+
+    input[type="checkbox"],
+    input[type="radio"] {
+        min-width: 20px;
+        min-height: 20px;
+    }
+
+    /* Icon radio labels */
+    .icon-radio-label div {
+        min-height: 44px !important;
+    }
+
+    /* === CALENDAR === */
+
+    .calendar-day {
+        min-height: 44px;
+        font-size: 0.75rem !important;
+    }
+
+    /* === FORM INPUTS === */
+
+    input,
+    select,
+    textarea {
+        font-size: 16px !important;
+        /* Prevents zoom on iOS */
+        min-height: 44px;
+    }
+
+    /* === TYPOGRAPHY === */
+
+    /* Smaller text for better fit */
+    .text-4xl {
+        font-size: 1.875rem !important;
+        line-height: 2.25rem !important;
+    }
+
+    .text-3xl {
+        font-size: 1.5rem !important;
+        line-height: 2rem !important;
+    }
+
+    .text-2xl {
+        font-size: 1.25rem !important;
+        line-height: 1.75rem !important;
+    }
+
+    .text-5xl {
+        font-size: 2rem !important;
+        line-height: 2.5rem !important;
+    }
+
+    /* === UTILITIES === */
+
+    /* Reduce gaps and spacing */
+    .gap-8 {
+        gap: 1rem !important;
+    }
+
+    .gap-6 {
+        gap: 0.75rem !important;
+    }
+
+    .gap-4 {
+        gap: 0.5rem !important;
+    }
+
+    /* Padding utilities */
+    .p-6 {
+        padding: 1rem !important;
+    }
+
+    .p-8 {
+        padding: 1rem !important;
+    }
+
+    /* === SPECIFIC FIXES === */
+
+    /* Day modal */
+    #day-modal-content {
+        max-height: 70vh !important;
+    }
+
+    /* Image gallery in trade modal */
+    #drop-zone {
+        aspect-ratio: 4/3 !important;
+    }
+
+    /* Toast notification */
+    #toast {
+        bottom: 6rem !important;
+        font-size: 0.75rem !important;
+        padding: 0.5rem 1rem !important;
+    }
+}
+
+/* Extra small devices (iPhone SE, etc.) */
+@media (max-width: 375px) {
+    #main-content {
+        padding-left: 0.75rem !important;
+        padding-right: 0.75rem !important;
+    }
+
+    .dock-icon {
+        width: 2.5rem !important;
+        height: 2.5rem !important;
+    }
+
+    .dock-icon i {
+        font-size: 1.125rem !important;
+    }
+
+    h2 {
+        font-size: 1.5rem !important;
+    }
+
+    .kanban-col,
+    .todo-col {
+        min-width: 90vw !important;
+        width: 90vw !important;
+    }
+
+    /* Even smaller text */
+    .text-4xl {
+        font-size: 1.5rem !important;
+    }
+
+    .text-3xl {
+        font-size: 1.25rem !important;
+    }
+}
+
+/* Tablet landscape adjustments */
+@media (min-width: 769px) and (max-width: 1024px) {
+    .grid.grid-cols-1.md\:grid-cols-4 {
+        grid-template-columns: repeat(2, 1fr) !important;
+    }
+
+    .todo-col {
+        min-width: 280px !important;
+    }
+}
+
+/* Mobile landscape optimizations */
+@media (max-height: 500px) and (orientation: landscape) {
+    #main-content {
+        padding-top: 3.5rem !important;
+        padding-bottom: 6rem !important;
+    }
+
+    nav.fixed.bottom-8 {
+        bottom: 0.5rem !important;
+    }
+
+    .dock-container {
+        padding: 0.25rem !important;
+    }
+
+    .dock-icon {
+        width: 2.25rem !important;
+        height: 2.25rem !important;
+    }
+
+    .dock-icon i {
+        font-size: 1rem !important;
+    }
+
+    header .glass {
+        padding: 0.375rem 0.5rem !important;
+    }
+
+    /* Riduce altezza header in landscape */
+    header .w-8.h-8 {
+        width: 1.5rem !important;
+        height: 1.5rem !important;
+    }
+
+    header h1 {
+        font-size: 0.75rem !important;
+    }
+
+    /* Modali più compatte in landscape */
+    .modal-clean {
+        max-height: 90vh !important;
+    }
+}
+
+/* iOS Safe Area Support */
+@supports (padding: env(safe-area-inset-top)) {
+    body {
+        padding-top: env(safe-area-inset-top);
+        padding-bottom: env(safe-area-inset-bottom);
+        padding-left: env(safe-area-inset-left);
+        padding-right: env(safe-area-inset-right);
+    }
+
+    header {
+        padding-top: calc(env(safe-area-inset-top) + 0.75rem) !important;
+    }
+
+    nav.fixed.bottom-8 {
+        padding-bottom: calc(env(safe-area-inset-bottom) + 1rem) !important;
+    }
+
+    @media (max-width: 768px) {
+        #main-content {
+            padding-top: calc(env(safe-area-inset-top) + 5rem) !important;
+            padding-bottom: calc(env(safe-area-inset-bottom) + 10rem) !important;
+        }
+    }
+}
+
+/* Migliora scroll momentum su iOS */
+#main-content,
+.custom-scrollbar,
+.overflow-y-auto,
+.overflow-x-auto {
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Header animation */
+header {
+    animation: slideDownHeader 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) 0.3s backwards;
+}
+
+@keyframes slideDownHeader {
+    from {
+        transform: translateY(-100%) scale(0.9);
+        opacity: 0;
+    }
+    to {
+        transform: translateY(0) scale(1);
+        opacity: 1;
+    }
+}
+
+/* Welcome screen animations */
+#welcome-screen h1 {
+    animation: fadeInScale 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) 0.2s backwards;
+}
+
+#welcome-screen button {
+    animation: fadeInScale 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) 0.5s backwards;
+    transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+#welcome-screen button:hover {
+    transform: scale(1.1) translateY(-4px);
+    box-shadow: 0 12px 24px rgba(10, 132, 255, 0.3);
+}
+
+#welcome-screen button:active {
+    transform: scale(1.05) translateY(-2px);
+}
+
+@keyframes fadeInScale {
+    from {
+        opacity: 0;
+        transform: scale(0.9) translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+/* Loading spinner animation */
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.animate-spin {
+    animation: spin 0.8s linear infinite;
+}
+
+/* Shimmer loading effect */
+@keyframes shimmer {
+    0% { background-position: -1000px 0; }
+    100% { background-position: 1000px 0; }
+}
+
+.skeleton {
+    background: linear-gradient(90deg, var(--input-bg) 25%, var(--input-focus) 50%, var(--input-bg) 75%);
+    background-size: 1000px 100%;
+    animation: shimmer 2s infinite;
+}
+
+/* Ottimizzazioni specifiche per gesti touch */
+button,
+a,
+.dock-icon,
+.card-apple {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* Migliora performance animazioni su mobile */
+@media (max-width: 768px) {
+    .card-apple,
+    .dock-icon,
+    button {
+        will-change: transform;
+    }
+
+    /* Riduce complessità animazioni su mobile */
+    .card-apple:hover {
+        transform: scale(1.01);
+    }
+
+    /* Effetto touch feedback */
+    button:active,
+    .dock-icon:active {
+        transform: scale(0.95);
+        transition: transform 0.1s ease;
+    }
+}
+
+/* =========================================
+   REVIEW MODAL IMPROVEMENTS
+   ========================================= */
+
+/* Review Modal Container */
+#modal-review {
+    animation: slideInUp 0.25s ease-out;
+}
+
+@keyframes slideInUp {
+    from {
+        transform: translateY(30px);
+        opacity: 0;
+    }
+    to {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+/* Textarea focus states */
+textarea:focus,
+input:focus {
+    background-color: var(--input-focus);
+    border-color: var(--accent-blue);
+    box-shadow: 0 0 0 3px var(--accent-blue);
+    opacity: 0.2;
+}
+
+/* Review Modal Scrollbar */
+#modal-review .custom-scrollbar::-webkit-scrollbar {
+    width: 4px;
+}
+
+#modal-review .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+#modal-review .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+}
+
+#modal-review .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+/* =========================================
+   PERFORMANCE E ACCESSIBILITÀ MOBILE
+   ========================================= */
+
+/* Riduce animazioni per utenti con preferenze reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+
+    .card-apple:hover {
+        transform: none !important;
+    }
+}
+
+/* Enhanced Focus States for Accessibility */
+*:focus-visible {
+    outline: 3px solid var(--accent-blue);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+button:focus-visible,
+.dock-icon:focus-visible {
+    outline: 3px solid var(--accent-blue);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 6px rgba(10, 132, 255, 0.2);
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 4px rgba(10, 132, 255, 0.15),
+                0 4px 12px -4px rgba(10, 132, 255, 0.25);
+}
+
+/* Skeleton Loading States */
+.skeleton-card {
+    background: linear-gradient(
+        90deg,
+        var(--input-bg) 25%,
+        var(--input-focus) 50%,
+        var(--input-bg) 75%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+    border-radius: 20px;
+}
+
+.skeleton-text {
+    height: 1em;
+    background: linear-gradient(
+        90deg,
+        var(--input-bg) 25%,
+        var(--input-focus) 50%,
+        var(--input-bg) 75%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+    border-radius: 8px;
+}
+
+.skeleton-circle {
+    background: linear-gradient(
+        90deg,
+        var(--input-bg) 25%,
+        var(--input-focus) 50%,
+        var(--input-bg) 75%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+    border-radius: 50%;
+}
+
+/* Kbd styling for keyboard shortcuts */
+kbd {
+    display: inline-block;
+    padding: 3px 8px;
+    font-family: 'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New', monospace;
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--text-main);
+    background: var(--input-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: 6px;
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.1),
+                inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    font-weight: 600;
+}
+
+/* Scroll Progress Bar Styles */
+#scroll-progress {
+    transition: width 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+    height: 3px;
+    box-shadow: 0 0 10px rgba(10, 132, 255, 0.5);
+}
+
+/* Improved Empty States */
+.empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 4rem 2rem;
+    text-align: center;
+    opacity: 0;
+    animation: fadeInUp 0.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.empty-state-icon {
+    font-size: 4rem;
+    margin-bottom: 1.5rem;
+    opacity: 0.5;
+    animation: float 3s ease-in-out infinite;
+}
+
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes float {
+    0%, 100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-10px);
+    }
+}
+
+/* Success Toast Enhancements */
+#toast {
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+
+#toast.show {
+    animation: toastSlideUp 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes toastSlideUp {
+    from {
+        transform: translate(-50%, 20px);
+        opacity: 0;
+    }
+    to {
+        transform: translate(-50%, 0);
+        opacity: 1;
+    }
+}
+
+/* Light mode enhancements for new features */
+[data-theme="light"] kbd {
+    background: rgba(0, 0, 0, 0.06);
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.06),
+                inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+[data-theme="light"] .skeleton-card,
+[data-theme="light"] .skeleton-text,
+[data-theme="light"] .skeleton-circle {
+    background: linear-gradient(
+        90deg,
+        rgba(0, 0, 0, 0.04) 25%,
+        rgba(0, 0, 0, 0.08) 50%,
+        rgba(0, 0, 0, 0.04) 75%
+    );
+    background-size: 200% 100%;
+}
+
+/* Interactive elements hover glow */
+.card-apple,
+button,
+.dock-icon {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+                box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+                transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Performance hints per il browser */
+.card-apple,
+.dock-icon,
+.modal-clean,
+button {
+    contain: layout style paint;
+}
+
+/* Ottimizzazione rendering immagini su mobile */
+@media (max-width: 768px) {
+    img {
+        image-rendering: -webkit-optimize-contrast;
+        image-rendering: crisp-edges;
+    }
+}
+
+/* Loading states più evidenti su mobile */
+@media (max-width: 768px) {
+    .loading,
+    [data-loading="true"] {
+        position: relative;
+        pointer-events: none;
+        opacity: 0.6;
+    }
+
+    .loading::after,
+    [data-loading="true"]::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 24px;
+        height: 24px;
+        margin: -12px 0 0 -12px;
+        border: 3px solid var(--glass-border);
+        border-top-color: var(--accent-blue);
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+        to { transform: rotate(360deg); }
+    }
+}
+
+/* Migliora contrasto per luce solare */
+@media (max-width: 768px) and (prefers-contrast: high) {
+    .glass {
+        backdrop-filter: blur(30px);
+        -webkit-backdrop-filter: blur(30px);
+    }
+
+    .text-muted,
+    [class*="text-gray"] {
+        opacity: 1;
+        font-weight: 500;
+    }
+}
+
+/* Pull-to-refresh ottimizzato */
+@media (max-width: 768px) {
+    #main-content {
+        overscroll-behavior-y: contain;
+    }
+}
+
+/* Focus visibile per accessibilità tastiera su mobile */
+@media (max-width: 768px) {
+    button:focus-visible,
+    a:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible {
+        outline: 3px solid var(--accent-blue);
+        outline-offset: 2px;
+    }
+}
+
+/* =========================================
+   MICRO-INTERACTIONS & ICON ANIMATIONS
+   ========================================= */
+
+/* Icons rotation on hover */
+i.ph-gear,
+i.ph-gear-six {
+    transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+button:hover i.ph-gear,
+button:hover i.ph-gear-six {
+    transform: rotate(90deg);
+}
+
+/* Arrow bounce animation */
+i.ph-arrow-right,
+i.ph-caret-right {
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+button:hover i.ph-arrow-right,
+a:hover i.ph-caret-right {
+    animation: bounceRight 0.6s ease-in-out infinite;
+}
+
+@keyframes bounceRight {
+    0%, 100% { transform: translateX(0); }
+    50% { transform: translateX(4px); }
+}
+
+/* Plus icon rotation */
+i.ph-plus {
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+button:hover i.ph-plus {
+    transform: rotate(90deg) scale(1.1);
+}
+
+/* Trash icon shake on hover */
+i.ph-trash {
+    transition: transform 0.3s ease;
+}
+
+button:hover i.ph-trash {
+    animation: shake 0.5s ease-in-out;
+}
+
+@keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-4px) rotate(-5deg); }
+    75% { transform: translateX(4px) rotate(5deg); }
+}
+
+/* Heart beat animation */
+i.ph-heart,
+i.ph-heart-fill {
+    transition: transform 0.3s ease;
+}
+
+button:hover i.ph-heart,
+button:hover i.ph-heart-fill {
+    animation: heartBeat 0.6s ease-in-out;
+}
+
+@keyframes heartBeat {
+    0%, 100% { transform: scale(1); }
+    25% { transform: scale(1.2); }
+    50% { transform: scale(1.1); }
+}
+
+/* Check icon scale */
+i.ph-check,
+i.ph-check-circle {
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+button:hover i.ph-check,
+button:hover i.ph-check-circle {
+    transform: scale(1.3);
+    filter: drop-shadow(0 0 8px var(--accent-green));
+}
+
+/* Eye icon blink */
+i.ph-eye {
+    animation: blink 3s infinite;
+}
+
+@keyframes blink {
+    0%, 96%, 100% { opacity: 1; }
+    98% { opacity: 0.3; }
+}
+
+/* Floating animation for badges/notifications */
+.floating {
+    animation: floating 3s ease-in-out infinite;
+}
+
+@keyframes floating {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+}
+
+/* Glow effect */
+.glow {
+    animation: glow 2s ease-in-out infinite;
+}
+
+@keyframes glow {
+    0%, 100% { box-shadow: 0 0 5px currentColor; }
+    50% { box-shadow: 0 0 20px currentColor, 0 0 30px currentColor; }
+}
+
+/* Success animation */
+@keyframes successPop {
+    0% { transform: scale(0); opacity: 0; }
+    50% { transform: scale(1.2); }
+    100% { transform: scale(1); opacity: 1; }
+}
+
+.success-pop {
+    animation: successPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Notification badge pulse */
+.badge-pulse {
+    animation: badgePulse 2s infinite;
+}
+
+@keyframes badgePulse {
+    0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+    }
+    50% {
+        transform: scale(1.05);
+        box-shadow: 0 0 0 4px rgba(239, 68, 68, 0);
+    }
+}
