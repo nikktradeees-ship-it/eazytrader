@@ -42,406 +42,6 @@ const router = {
     drafts() { this.navigate('journal'); }
 };
 
-// ============================================
-// GunSync - Decentralized Mesh Sync System
-// ============================================
-const GunSync = {
-    gun: null,
-    user: null,
-    pair: null,
-    isConnected: false,
-    isAuthenticated: false,
-    connectionListeners: [],
-    dataListeners: [],
-    
-    // Public Relay Peers per disponibilità offline
-    peers: [
-        'https://gun-manhattan.herokuapp.com/gun',
-        'https://peer.wallie.io/gun',
-        'https://gunjs.herokuapp.com/gun',
-        'https://e2eec.herokuapp.com/gun'
-    ],
-    
-    init() {
-        try {
-            // Inizializza Gun con relay peers
-            this.gun = Gun({
-                peers: this.peers,
-                localStorage: false, // Disabilita localStorage interno di Gun
-                radisk: false,
-                retry: Infinity
-            });
-            
-            // Monitor connessione ai peers
-            this.gun.on('hi', (peer) => {
-                console.log('✅ Connesso a peer:', peer);
-                this.isConnected = true;
-                this.notifyConnectionListeners();
-            });
-            
-            this.gun.on('bye', (peer) => {
-                console.log('⚠️ Disconnesso da peer:', peer);
-                // Verifica se siamo ancora connessi ad altri peers
-                setTimeout(() => {
-                    this.checkConnectionStatus();
-                }, 1000);
-            });
-            
-            // Carica credenziali salvate se esistono
-            const savedPair = localStorage.getItem('eazytrader_gun_pair');
-            if (savedPair) {
-                try {
-                    this.pair = JSON.parse(savedPair);
-                    this.authenticate(this.pair);
-                } catch (e) {
-                    console.warn('Credenziali salvate non valide:', e);
-                }
-            }
-            
-            console.log('🔫 Gun.js inizializzato con', this.peers.length, 'relay peers');
-        } catch (error) {
-            console.error('❌ Errore inizializzazione Gun:', error);
-        }
-    },
-    
-    // Crea nuova identità (Device Master)
-    async createIdentity() {
-        return new Promise((resolve, reject) => {
-            try {
-                // Genera coppia di chiavi crittografiche
-                SEA.pair((pair) => {
-                    this.pair = pair;
-                    
-                    // Salva in localStorage
-                    localStorage.setItem('eazytrader_gun_pair', JSON.stringify(pair));
-                    
-                    // Autentica con le nuove chiavi
-                    this.authenticate(pair);
-                    
-                    resolve(pair);
-                });
-            } catch (error) {
-                reject(error);
-            }
-        });
-    },
-    
-    // Autentica con coppia di chiavi esistente
-    authenticate(pair) {
-        try {
-            this.pair = pair;
-            this.user = this.gun.user();
-            
-            // Autentica usando SEA
-            this.user.auth(pair, (ack) => {
-                if (ack.err) {
-                    console.error('❌ Errore autenticazione Gun:', ack.err);
-                    this.isAuthenticated = false;
-                } else {
-                    console.log('✅ Autenticato su Gun con chiave pubblica:', pair.pub);
-                    this.isAuthenticated = true;
-                    this.setupDataListener();
-                }
-            });
-        } catch (error) {
-            console.error('❌ Errore durante autenticazione:', error);
-        }
-    },
-    
-    // Genera QR Code per pairing (Device Master)
-    async generatePairingQR() {
-        if (!this.pair) {
-            await this.createIdentity();
-        }
-        
-        // Crea payload compresso con le chiavi
-        const payload = {
-            pub: this.pair.pub,
-            epub: this.pair.epub,
-            priv: this.pair.priv,
-            epriv: this.pair.epriv,
-            timestamp: Date.now(),
-            app: 'EazyTrader'
-        };
-        
-        // Comprimi il payload
-        const compressed = LZString.compressToBase64(JSON.stringify(payload));
-        
-        return compressed;
-    },
-    
-    // Importa credenziali da QR Code (Device Slave)
-    async importFromQR(qrData) {
-        try {
-            // Decomprimi il payload
-            const decompressed = LZString.decompressFromBase64(qrData);
-            const payload = JSON.parse(decompressed);
-            
-            // Verifica che sia un QR valido di EazyTrader
-            if (payload.app !== 'EazyTrader') {
-                throw new Error('QR Code non valido per EazyTrader');
-            }
-            
-            // Verifica che non sia scaduto (24 ore)
-            const age = Date.now() - payload.timestamp;
-            if (age > 24 * 60 * 60 * 1000) {
-                throw new Error('QR Code scaduto. Genera un nuovo codice.');
-            }
-            
-            // Estrai le chiavi
-            const pair = {
-                pub: payload.pub,
-                epub: payload.epub,
-                priv: payload.priv,
-                epriv: payload.epriv
-            };
-            
-            // Salva e autentica
-            localStorage.setItem('eazytrader_gun_pair', JSON.stringify(pair));
-            this.authenticate(pair);
-            
-            return true;
-        } catch (error) {
-            console.error('❌ Errore importazione QR:', error);
-            throw error;
-        }
-    },
-    
-    // Cripta e salva dati su Gun
-    async syncData(data) {
-        if (!this.isAuthenticated || !this.user) {
-            console.warn('⚠️ Non autenticato, impossibile sincronizzare');
-            return;
-        }
-        
-        try {
-            // Serializza i dati
-            const dataString = JSON.stringify(data);
-            
-            // Cripta i dati usando SEA (E2EE)
-            const encrypted = await SEA.encrypt(dataString, this.pair);
-            
-            // Salva nel grafo Gun dell'utente
-            this.user.get('eazytrader_data').put({
-                data: encrypted,
-                timestamp: Date.now(),
-                version: 11
-            });
-            
-            console.log('✅ Dati sincronizzati e criptati su Gun');
-        } catch (error) {
-            console.error('❌ Errore sincronizzazione dati:', error);
-        }
-    },
-    
-    // Setup listener per dati in arrivo da altri dispositivi
-    setupDataListener() {
-        if (!this.user) return;
-        
-        this.user.get('eazytrader_data').on(async (encryptedData, key) => {
-            if (!encryptedData || !encryptedData.data) return;
-            
-            try {
-                // Decripta i dati
-                const decrypted = await SEA.decrypt(encryptedData.data, this.pair);
-                
-                if (!decrypted) {
-                    console.warn('⚠️ Impossibile decifrare i dati');
-                    return;
-                }
-                
-                const data = JSON.parse(decrypted);
-                
-                // Verifica se i dati sono più recenti di quelli locali
-                const localTimestamp = parseInt(localStorage.getItem('eazytrader_last_sync') || '0');
-                if (encryptedData.timestamp > localTimestamp) {
-                    console.log('📥 Ricevuto aggiornamento remoto da altro dispositivo');
-                    
-                    // Notifica i listener
-                    this.notifyDataListeners(data);
-                    
-                    // Aggiorna timestamp
-                    localStorage.setItem('eazytrader_last_sync', encryptedData.timestamp.toString());
-                }
-            } catch (error) {
-                console.error('❌ Errore elaborazione dati remoti:', error);
-            }
-        });
-    },
-    
-    // Verifica stato connessione
-    checkConnectionStatus() {
-        // Gun non fornisce un modo diretto per verificare la connessione
-        // Utilizziamo un timeout per aggiornare lo stato
-        const timeout = setTimeout(() => {
-            this.isConnected = false;
-            this.notifyConnectionListeners();
-        }, 3000);
-        
-        // Test di connessione
-        this.gun.get('~').once(() => {
-            clearTimeout(timeout);
-            this.isConnected = true;
-            this.notifyConnectionListeners();
-        });
-    },
-    
-    // Listener per cambiamenti di stato connessione
-    onConnectionChange(callback) {
-        this.connectionListeners.push(callback);
-    },
-    
-    notifyConnectionListeners() {
-        this.connectionListeners.forEach(cb => cb(this.isConnected, this.isAuthenticated));
-    },
-    
-    // Listener per aggiornamenti dati
-    onDataUpdate(callback) {
-        this.dataListeners.push(callback);
-    },
-    
-    notifyDataListeners(data) {
-        this.dataListeners.forEach(cb => cb(data));
-    },
-    
-    // Disconnetti e rimuovi credenziali
-    logout() {
-        if (this.user) {
-            this.user.leave();
-        }
-        this.pair = null;
-        this.isAuthenticated = false;
-        localStorage.removeItem('eazytrader_gun_pair');
-        console.log('🔓 Disconnesso da Gun');
-        this.notifyConnectionListeners();
-    },
-    
-    // Ottieni informazioni sullo stato
-    getStatus() {
-        return {
-            connected: this.isConnected,
-            authenticated: this.isAuthenticated,
-            publicKey: this.pair ? this.pair.pub.substring(0, 12) + '...' : null,
-            peers: this.peers.length
-        };
-    }
-};
-
-// ============================================
-// QR Code Manager per Device Pairing
-// ============================================
-const QRManager = {
-    currentQR: null,
-    scanner: null,
-    
-    // Genera e mostra QR Code (Device Master)
-    async showPairingQR(containerId) {
-        try {
-            // Genera il payload QR da GunSync
-            const qrData = await GunSync.generatePairingQR();
-            
-            // Ottieni il container
-            const container = document.getElementById(containerId);
-            if (!container) {
-                console.error('Container QR non trovato:', containerId);
-                return;
-            }
-            
-            // Pulisci container precedente
-            container.innerHTML = '';
-            
-            // Crea il QR Code
-            this.currentQR = new QRCode(container, {
-                text: qrData,
-                width: 256,
-                height: 256,
-                colorDark: '#000000',
-                colorLight: '#ffffff',
-                correctLevel: QRCode.CorrectLevel.H
-            });
-            
-            console.log('✅ QR Code generato con successo');
-            
-            return qrData;
-        } catch (error) {
-            console.error('❌ Errore generazione QR Code:', error);
-            throw error;
-        }
-    },
-    
-    // Avvia scanner QR Code (Device Slave)
-    async startScanner(videoContainerId, onSuccess, onError) {
-        try {
-            const container = document.getElementById(videoContainerId);
-            if (!container) {
-                throw new Error('Container video non trovato');
-            }
-            
-            // Inizializza lo scanner
-            this.scanner = new Html5Qrcode(videoContainerId);
-            
-            // Configurazione scanner
-            const config = {
-                fps: 10,
-                qrbox: { width: 250, height: 250 },
-                aspectRatio: 1.0
-            };
-            
-            // Avvia la fotocamera
-            await this.scanner.start(
-                { facingMode: "environment" }, // Fotocamera posteriore
-                config,
-                async (decodedText, decodedResult) => {
-                    try {
-                        // Ferma lo scanner
-                        await this.stopScanner();
-                        
-                        // Importa le credenziali
-                        await GunSync.importFromQR(decodedText);
-                        
-                        if (onSuccess) onSuccess(decodedText);
-                    } catch (error) {
-                        console.error('❌ Errore importazione QR:', error);
-                        if (onError) onError(error);
-                    }
-                },
-                (errorMessage) => {
-                    // Errori di scansione (normali durante la ricerca)
-                }
-            );
-            
-            console.log('📷 Scanner QR avviato');
-        } catch (error) {
-            console.error('❌ Errore avvio scanner:', error);
-            if (onError) onError(error);
-            throw error;
-        }
-    },
-    
-    // Ferma lo scanner
-    async stopScanner() {
-        if (this.scanner) {
-            try {
-                await this.scanner.stop();
-                this.scanner.clear();
-                this.scanner = null;
-                console.log('📷 Scanner QR fermato');
-            } catch (error) {
-                console.error('⚠️ Errore durante stop scanner:', error);
-            }
-        }
-    },
-    
-    // Cleanup
-    destroy() {
-        if (this.currentQR) {
-            this.currentQR.clear();
-            this.currentQR = null;
-        }
-        this.stopScanner();
-    }
-};
-
 window.addEventListener('popstate', (event) => {
     if (event.state && event.state.page) {
         router.navigate(event.state.page, true);
@@ -548,123 +148,35 @@ const DataStore = {
         if (!this.data.settings.syncInterval) this.data.settings.syncInterval = 300000;
 
         this.checkWeeklyGen();
-        this.setupGunSync();
     },
     
-    // Setup sincronizzazione Gun
-    setupGunSync() {
-        // Inizializza Gun
-        GunSync.init();
-        
-        // Listener per aggiornamenti remoti
-        GunSync.onDataUpdate((remoteData) => {
-            console.log('📥 Aggiornamento remoto ricevuto, merging con dati locali...');
-            
-            // Merge intelligente dei dati
-            this.mergeRemoteData(remoteData);
-            
-            // Aggiorna UI se necessario
-            if (router.currentPage && ui[router.currentPage]) {
-                ui[router.currentPage]();
-            }
-            
-            // Mostra notifica
-            this.showSyncNotification('Dati sincronizzati da altro dispositivo');
-        });
-    },
-    
-    // Merge dei dati remoti con quelli locali
-    mergeRemoteData(remoteData) {
-        try {
-            // Merge arrays usando ID come chiave univoca
-            const mergeArrays = (local, remote, key = 'id') => {
-                const merged = [...local];
-                
-                remote.forEach(remoteItem => {
-                    const index = merged.findIndex(localItem => localItem[key] === remoteItem[key]);
-                    if (index >= 0) {
-                        // Aggiorna se l'elemento remoto è più recente
-                        // Confronta timestamp se disponibile
-                        const localTimestamp = merged[index].updatedAt || merged[index].date || 0;
-                        const remoteTimestamp = remoteItem.updatedAt || remoteItem.date || 0;
-                        
-                        if (remoteTimestamp >= localTimestamp) {
-                            merged[index] = remoteItem;
-                        }
-                    } else {
-                        // Aggiungi nuovo elemento
-                        merged.push(remoteItem);
-                    }
-                });
-                
-                return merged;
-            };
-            
-            // Merge dei vari array
-            if (remoteData.trades) {
-                this.data.trades = mergeArrays(this.data.trades, remoteData.trades);
-            }
-            
-            if (remoteData.accounts) {
-                this.data.accounts = mergeArrays(this.data.accounts, remoteData.accounts);
-            }
-            
-            if (remoteData.reviews) {
-                this.data.reviews = mergeArrays(this.data.reviews, remoteData.reviews);
-            }
-            
-            if (remoteData.todos) {
-                this.data.todos = mergeArrays(this.data.todos, remoteData.todos);
-            }
-            
-            if (remoteData.weeklyGoals) {
-                this.data.weeklyGoals = mergeArrays(this.data.weeklyGoals, remoteData.weeklyGoals);
-            }
-            
-            // Merge settings (il remoto sovrascrive il locale)
-            if (remoteData.settings) {
-                this.data.settings = { ...this.data.settings, ...remoteData.settings };
-            }
-            
-            // Salva localmente senza ri-sincronizzare
-            this.saveLocal();
-            
-            console.log('✅ Merge dati completato');
-        } catch (error) {
-            console.error('❌ Errore durante merge dati:', error);
-        }
-    },
-    
-    // Salva solo localmente (senza sync Gun)
     saveLocal() {
         localStorage.setItem('eazytrader_v11', JSON.stringify(this.data));
     },
 
     save() { 
+        // Aggiungi timestamp di modifica
+        const now = Date.now();
+        
+        // Aggiorna lastModified per tutti i record (solo se non già presente)
+        this.data.trades.forEach(t => {
+            if (!t.lastModified) t.lastModified = now;
+        });
+        this.data.accounts.forEach(a => {
+            if (!a.lastModified) a.lastModified = now;
+        });
+        this.data.reviews.forEach(r => {
+            if (!r.lastModified) r.lastModified = now;
+        });
+        this.data.todos.forEach(t => {
+            if (!t.lastModified) t.lastModified = now;
+        });
+        this.data.weeklyGoals.forEach(g => {
+            if (!g.lastModified) g.lastModified = now;
+        });
+        
         // Salva localmente
         localStorage.setItem('eazytrader_v11', JSON.stringify(this.data));
-        
-        // Sincronizza con Gun se autenticato
-        if (GunSync.isAuthenticated) {
-            GunSync.syncData(this.data);
-        }
-    },
-    
-    // Mostra notifica di sincronizzazione
-    showSyncNotification(message) {
-        const indicator = document.getElementById('autosave-indicator');
-        if (indicator) {
-            const originalHTML = indicator.innerHTML;
-            indicator.innerHTML = `<i class="ph-fill ph-cloud-arrow-down"></i><span>${message}</span>`;
-            indicator.style.opacity = '1';
-            
-            setTimeout(() => {
-                indicator.style.opacity = '0';
-                setTimeout(() => {
-                    indicator.innerHTML = originalHTML;
-                }, 300);
-            }, 2500);
-        }
     },
 
     checkWeeklyGen() {
@@ -707,6 +219,7 @@ const DataStore = {
     },
 
     addTrade(t) {
+        t.lastModified = Date.now();
         if (t.id && this.data.trades.some(x => x.id == t.id)) {
             const idx = this.data.trades.findIndex(x => x.id == t.id);
             const old = this.data.trades[idx];
@@ -750,7 +263,7 @@ const DataStore = {
 
         this.data.trades = this.data.trades.filter(x => x.id != id); this.save();
     },
-    addAccount(a) { a.id = Date.now(); this.data.accounts.push(a); this.save(); },
+    addAccount(a) { a.id = Date.now(); a.lastModified = Date.now(); this.data.accounts.push(a); this.save(); },
     deleteAccount(id) { this.data.accounts = this.data.accounts.filter(a => a.id != id); this.save(); },
 
     payout(accountId, amount) {
@@ -786,16 +299,17 @@ const DataStore = {
 
 
     addReview(r) {
+        r.lastModified = Date.now();
         if (r.id && this.data.reviews.some(x => x.id == r.id)) { const i = this.data.reviews.findIndex(x => x.id == r.id); this.data.reviews[i] = { ...this.data.reviews[i], ...r }; }
         else { r.id = r.id || Date.now(); r.date = r.date || new Date().toISOString(); r.status = r.status || 'completed'; this.data.reviews.unshift(r); }
         this.save();
     },
     deleteReview(id) { this.data.reviews = this.data.reviews.filter(x => x.id != id); this.save(); },
-    addTodo(t) { t.id = Date.now(); t.completed = false; this.data.todos.push(t); this.save(); },
-    toggleTodo(id) { const t = this.data.todos.find(x => x.id == id); if (t) t.completed = !t.completed; this.save(); },
+    addTodo(t) { t.id = Date.now(); t.completed = false; t.lastModified = Date.now(); this.data.todos.push(t); this.save(); },
+    toggleTodo(id) { const t = this.data.todos.find(x => x.id == id); if (t) { t.completed = !t.completed; t.lastModified = Date.now(); } this.save(); },
     deleteTodo(id) { this.data.todos = this.data.todos.filter(x => x.id != id); this.save(); },
-    addWeeklyGoal(t) { this.data.weeklyGoals.push({ ...t, id: Date.now(), completed: false }); this.save(); if (router.currentPage === 'review') router.review(); else if (router.currentPage === 'todo') router.todo(); },
-    toggleWeeklyGoal(id) { const g = this.data.weeklyGoals.find(x => x.id == id); if (g) g.completed = !g.completed; this.save(); },
+    addWeeklyGoal(t) { this.data.weeklyGoals.push({ ...t, id: Date.now(), completed: false, lastModified: Date.now() }); this.save(); if (router.currentPage === 'review') router.review(); else if (router.currentPage === 'todo') router.todo(); },
+    toggleWeeklyGoal(id) { const g = this.data.weeklyGoals.find(x => x.id == id); if (g) { g.completed = !g.completed; g.lastModified = Date.now(); } this.save(); },
     deleteWeeklyGoal(id) { this.data.weeklyGoals = this.data.weeklyGoals.filter(x => x.id != id); this.save(); },
     updateSetting(type, action, value) {
         if (action === 'add' && value && !this.data.settings[type].includes(value)) { this.data.settings[type].push(value); } else if (action === 'remove') { this.data.settings[type] = this.data.settings[type].filter(item => item !== value); }
@@ -1123,7 +637,7 @@ const ui = {
             });
         }
 
-        // Usa sessionStorage per mostrare la welcome screen ad ogni nuova sessione
+        // Imposta flag in sessionStorage: persiste durante refresh, cancellato quando chiudi la tab
         sessionStorage.setItem('eazytrader_welcome_seen', 'true');
 
         const welcomeScreen = document.getElementById('welcome-screen');
@@ -1133,10 +647,10 @@ const ui = {
         const nav = document.querySelector('nav');
         if (nav) nav.classList.remove('hidden');
 
-        // Controlla se è la prima volta che l'utente usa l'app (usa localStorage)
+        // Controlla se è la prima volta in assoluto (usa localStorage per persistenza permanente)
         const hasSeenTutorial = localStorage.getItem('eazytrader_tutorial_completed');
         if (!hasSeenTutorial) {
-            // Mostra il tutorial dopo un breve delay
+            // Prima volta in assoluto: mostra il tutorial
             setTimeout(() => {
                 ui.startTutorial();
             }, 500);
@@ -1541,6 +1055,20 @@ const ui = {
         
         if (!readerElement) return;
         
+        // Pulisci sempre lo scanner precedente per forzare nuova richiesta permessi
+        if (ui.qrScanner) {
+            try {
+                ui.qrScanner.stop().catch(() => {});
+                ui.qrScanner.clear();
+            } catch (e) {
+                // Ignora errori di cleanup
+            }
+            ui.qrScanner = null;
+        }
+        
+        // Pulisci il contenitore
+        readerElement.innerHTML = '';
+        
         statusElement.innerHTML = '<i class="ph-bold ph-spinner animate-spin"></i> Inizializzazione fotocamera...';
         
         ui.qrScanner = new Html5Qrcode('qr-reader');
@@ -1575,8 +1103,54 @@ const ui = {
                 // Errore di scansione (normale durante la ricerca)
             }
         ).catch(err => {
-            statusElement.innerHTML = `<div class="text-red-500 text-sm"><i class="ph-bold ph-warning-circle"></i> Impossibile accedere alla fotocamera. Verifica i permessi.</div>`;
             console.error('Camera error:', err);
+            
+            // Determina il tipo di errore
+            const errorMsg = err.message || err.toString();
+            const isPermissionDenied = errorMsg.includes('Permission') || 
+                                      errorMsg.includes('denied') || 
+                                      errorMsg.includes('NotAllowedError') ||
+                                      errorMsg.includes('NotFoundError');
+            
+            if (isPermissionDenied) {
+                statusElement.innerHTML = `
+                    <div class="space-y-4 p-4 bg-red-500/10 rounded-xl border border-red-500/30">
+                        <div class="text-red-500 text-sm font-bold flex items-center gap-2 justify-center">
+                            <i class="ph-bold ph-warning-circle text-xl"></i>
+                            <span>Accesso fotocamera negato</span>
+                        </div>
+                        <div class="text-xs text-[var(--text-muted)] space-y-2">
+                            <p>Per scansionare QR code devi permettere l'accesso alla fotocamera.</p>
+                            <p class="font-bold">Come risolvere:</p>
+                            <ol class="list-decimal list-inside space-y-1 text-left">
+                                <li>Clicca sull'icona <i class="ph-bold ph-lock"></i> nella barra degli indirizzi</li>
+                                <li>Seleziona "Consenti" per la fotocamera</li>
+                                <li>Ricarica la pagina o clicca "Riprova"</li>
+                            </ol>
+                        </div>
+                        <button onclick="ui.startQRScanner()" 
+                            class="w-full py-3 rounded-xl bg-[var(--accent-blue)] text-white font-bold hover:opacity-90 transition-all">
+                            <i class="ph-bold ph-arrow-clockwise"></i> Riprova
+                        </button>
+                    </div>
+                `;
+            } else {
+                statusElement.innerHTML = `
+                    <div class="space-y-4 p-4 bg-yellow-500/10 rounded-xl border border-yellow-500/30">
+                        <div class="text-yellow-500 text-sm font-bold">
+                            <i class="ph-bold ph-warning-circle"></i> Fotocamera non disponibile
+                        </div>
+                        <p class="text-xs text-[var(--text-muted)]">${errorMsg}</p>
+                        <button onclick="ui.startQRScanner()" 
+                            class="w-full py-3 rounded-xl bg-[var(--accent-blue)] text-white font-bold">
+                            <i class="ph-bold ph-arrow-clockwise"></i> Riprova
+                        </button>
+                    </div>
+                `;
+            }
+            
+            // Pulisci lo scanner in caso di errore
+            ui.qrScanner = null;
         });
         
         statusElement.innerHTML = '<i class="ph-bold ph-camera text-[var(--accent-blue)]"></i> Inquadra il QR Code...';
@@ -1731,12 +1305,12 @@ const ui = {
                                 <p class="text-sm text-[var(--text-muted)]">Scansiona il codice QR del dispositivo mittente</p>
                             </div>
                             
-                            <div class="bg-gradient-to-br from-yellow-500/10 to-orange-500/10 border border-yellow-500/30 rounded-xl p-4 mb-4">
+                            <div class="bg-gradient-to-br from-blue-500/10 to-blue-500/5 border border-blue-500/30 rounded-xl p-4 mb-4">
                                 <div class="flex items-start gap-3">
-                                    <i class="ph-bold ph-warning text-yellow-500 text-lg"></i>
+                                    <i class="ph-bold ph-info text-blue-400 text-lg"></i>
                                     <div>
-                                        <p class="text-xs font-bold text-yellow-500 mb-1">Attenzione</p>
-                                        <p class="text-xs text-[var(--text-muted)]">Tutti i dati locali verranno sovrascritti con quelli ricevuti. L'app si ricaricherà automaticamente.</p>
+                                        <p class="text-xs font-bold text-blue-400 mb-1">Sincronizzazione Intelligente</p>
+                                        <p class="text-xs text-[var(--text-muted)]">Solo i dati nuovi o modificati verranno sincronizzati. I tuoi dati esistenti saranno preservati. L'app si ricaricherà automaticamente.</p>
                                     </div>
                                 </div>
                             </div>
@@ -1788,15 +1362,23 @@ const ui = {
         });
         
         ui.peer.on('open', (id) => {
-            console.log('Peer ID:', id);
+            console.log('📱 Peer ID generato:', id);
             
-            // Genera QR Code con l'ID
+            // Crea un payload con metadata per validazione
+            const peerPayload = {
+                peerId: id,
+                app: 'EazyTrader',
+                timestamp: Date.now(),
+                deviceName: navigator.userAgent
+            };
+            
+            // Genera QR Code con payload JSON
             const container = document.getElementById('sync-qr-container');
             container.innerHTML = '';
             
             try {
                 new QRCode(container, {
-                    text: id,
+                    text: JSON.stringify(peerPayload),
                     width: 256,
                     height: 256,
                     colorDark: '#000000',
@@ -1809,60 +1391,101 @@ const ui = {
         });
         
         ui.peer.on('connection', (conn) => {
+            console.log('📱 Connessione ricevuta da:', conn.peer);
             ui.peerConnection = conn;
             
             const statusEl = document.getElementById('sync-connection-status');
             statusEl.innerHTML = `
-                <div class="flex items-center justify-center gap-2 text-sm text-green-400 font-bold">
-                    <div class="w-2 h-2 rounded-full bg-green-500"></div>
-                    <span>Dispositivo connesso!</span>
+                <div class="flex items-center justify-center gap-2 text-sm text-green-400">
+                    <div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+                    <span>Connesso! Preparazione dati...</span>
                 </div>
             `;
             
+            // Ottieni l'ultimo timestamp di sync P2P
+            const lastP2PSync = localStorage.getItem('eazytrader_last_p2p_sync');
+            const sinceTimestamp = lastP2PSync ? parseInt(lastP2PSync) : 0;
+            
+            // Prepara solo i dati nuovi o modificati
+            const deltaData = {
+                trades: DataStore.data.trades.filter(t => !t.lastModified || t.lastModified > sinceTimestamp),
+                accounts: DataStore.data.accounts.filter(a => !a.lastModified || a.lastModified > sinceTimestamp),
+                reviews: DataStore.data.reviews.filter(r => !r.lastModified || r.lastModified > sinceTimestamp),
+                todos: DataStore.data.todos.filter(t => !t.lastModified || t.lastModified > sinceTimestamp),
+                weeklyGoals: DataStore.data.weeklyGoals.filter(g => !g.lastModified || g.lastModified > sinceTimestamp),
+                settings: DataStore.data.settings,
+                syncTimestamp: Date.now(),
+                isIncremental: sinceTimestamp > 0,
+                sinceTimestamp: sinceTimestamp
+            };
+            
+            const totalChanges = deltaData.trades.length + deltaData.accounts.length + 
+                                deltaData.reviews.length + deltaData.todos.length + 
+                                deltaData.weeklyGoals.length;
+            
+            statusEl.innerHTML = `
+                <div class="flex items-center justify-center gap-2 text-sm text-green-400">
+                    <div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+                    <span>${totalChanges > 0 ? `Invio ${totalChanges} modifiche...` : 'Nessuna modifica da inviare'}</span>
+                </div>
+            `;
+            
+            // Comprimi i dati
+            const compressed = LZString.compressToBase64(JSON.stringify(deltaData));
+            const sizeKB = (compressed.length / 1024).toFixed(2);
+            
             conn.on('open', () => {
+                console.log('📤 Invio dati incrementali compressi:', sizeKB, 'KB');
+                
                 // Mostra progress bar
                 document.getElementById('sync-progress-container').classList.remove('hidden');
                 
-                // Prepara i dati
-                const dataToSend = JSON.stringify(DataStore.data);
-                const compressed = LZString.compressToBase64(dataToSend);
-                
-                // Simula invio progressivo (in realtà WebRTC invia tutto insieme)
+                // Simula progress per dati compressi (inviati in un unico chunk)
                 let progress = 0;
-                const interval = setInterval(() => {
+                const progressInterval = setInterval(() => {
                     progress += 10;
                     document.getElementById('sync-progress-bar').style.width = progress + '%';
                     document.getElementById('sync-progress-text').textContent = progress + '%';
                     
                     if (progress >= 100) {
-                        clearInterval(interval);
-                        
-                        // Invia i dati
-                        conn.send({
-                            type: 'sync-data',
-                            data: compressed,
-                            timestamp: Date.now()
-                        });
-                        
-                        statusEl.innerHTML = `
-                            <div class="flex items-center justify-center gap-2 text-sm text-green-400 font-bold">
-                                <i class="ph-bold ph-check-circle"></i>
-                                <span>Dati inviati con successo!</span>
-                            </div>
-                        `;
-                        
-                        setTimeout(() => {
-                            ui.closeP2PSyncModal();
-                        }, 2000);
+                        clearInterval(progressInterval);
                     }
-                }, 150);
+                }, 50);
+                
+                // Invia dati compressi
+                conn.send({
+                    type: 'eazytrader-sync',
+                    data: compressed,
+                    size: sizeKB,
+                    changes: totalChanges,
+                    isIncremental: deltaData.isIncremental
+                });
+            });
+            
+            conn.on('data', (response) => {
+                if (response.status === 'success') {
+                    // Salva timestamp di sync riuscito
+                    localStorage.setItem('eazytrader_last_p2p_sync', deltaData.syncTimestamp.toString());
+                    
+                    statusEl.innerHTML = `
+                        <div class="flex items-center justify-center gap-2 text-sm text-green-400">
+                            <i class="ph-fill ph-check-circle text-xl"></i>
+                            <span>Sincronizzazione completata con successo!</span>
+                        </div>
+                    `;
+                    
+                    setTimeout(() => {
+                        ui.closeP2PSyncModal();
+                    }, 2000);
+                }
             });
             
             conn.on('error', (err) => {
-                console.error('Connection error:', err);
+                console.error('❌ Errore connessione:', err);
                 statusEl.innerHTML = `
-                    <div class="text-red-500 text-sm">
-                        <i class="ph-bold ph-warning-circle"></i> Errore di connessione: ${err.message}
+                    <div class="flex items-center justify-center gap-2 text-sm text-red-400">
+                        <i class="ph-fill ph-warning-circle"></i>
+                        <span>Errore durante la sincronizzazione</span>
                     </div>
                 `;
             });
@@ -1903,106 +1526,198 @@ const ui = {
             { facingMode: 'environment' },
             config,
             (decodedText) => {
-                // QR Code rilevato con Peer ID
-                statusEl.innerHTML = `
-                    <div class="flex items-center justify-center gap-2 text-sm text-green-400 font-bold">
-                        <i class="ph-bold ph-check-circle"></i>
-                        <span>Codice rilevato! Connessione in corso...</span>
-                    </div>
-                `;
+                console.log('📥 QR Code rilevato');
                 
                 ui.syncScanner.stop().then(() => {
-                    // Connetti al peer mittente
-                    ui.peer = new Peer({
-                        config: {
-                            iceServers: [
-                                { urls: 'stun:stun.l.google.com:19302' },
-                                { urls: 'stun:stun1.l.google.com:19302' }
-                            ]
-                        }
-                    });
+                    console.log('📷 Scanner fermato');
                     
-                    ui.peer.on('open', () => {
-                        const conn = ui.peer.connect(decodedText);
-                        ui.peerConnection = conn;
+                    try {
+                        const peerData = JSON.parse(decodedText);
                         
-                        conn.on('open', () => {
-                            statusEl.innerHTML = `
-                                <div class="flex items-center justify-center gap-2 text-sm text-purple-400 font-bold">
-                                    <div class="w-2 h-2 rounded-full bg-purple-500 animate-pulse"></div>
-                                    <span>Connesso! In attesa di dati...</span>
-                                </div>
-                            `;
-                        });
+                        if (!peerData.peerId || !peerData.app || peerData.app !== 'EazyTrader') {
+                            throw new Error('QR Code non valido');
+                        }
                         
-                        conn.on('data', (data) => {
-                            if (data.type === 'sync-data') {
-                                statusEl.innerHTML = `
-                                    <div class="flex items-center justify-center gap-2 text-sm text-purple-400 font-bold">
-                                        <i class="ph-bold ph-spinner animate-spin"></i>
-                                        <span>Ricezione dati in corso...</span>
-                                    </div>
-                                `;
-                                
-                                try {
-                                    // Decomprimi e importa i dati
-                                    const decompressed = LZString.decompressFromBase64(data.data);
-                                    const importedData = JSON.parse(decompressed);
-                                    
-                                    // Sovrascrivi localStorage
-                                    localStorage.setItem('eazytrader_v11', JSON.stringify(importedData));
-                                    
-                                    statusEl.innerHTML = `
-                                        <div class="flex items-center justify-center gap-2 text-sm text-green-400 font-bold">
-                                            <i class="ph-bold ph-check-circle"></i>
-                                            <span>Dati importati! Ricaricamento app...</span>
-                                        </div>
-                                    `;
-                                    
-                                    setTimeout(() => {
-                                        location.reload();
-                                    }, 1500);
-                                    
-                                } catch (e) {
-                                    statusEl.innerHTML = `
-                                        <div class="text-red-500 text-sm">
-                                            <i class="ph-bold ph-warning-circle"></i> Errore durante l'importazione: ${e.message}
-                                        </div>
-                                    `;
-                                }
+                        statusEl.innerHTML = `
+                            <div class="flex items-center justify-center gap-2 text-sm text-blue-400">
+                                <i class="ph-bold ph-spinner animate-spin"></i>
+                                <span>Connessione in corso...</span>
+                            </div>
+                        `;
+                        
+                        // Inizializza PeerJS per ricevere
+                        const receiverId = 'eazytrader-' + Math.random().toString(36).substring(2, 15);
+                        ui.peer = new Peer(receiverId, {
+                            config: {
+                                iceServers: [
+                                    { urls: 'stun:stun.l.google.com:19302' },
+                                    { urls: 'stun:stun1.l.google.com:19302' }
+                                ]
                             }
                         });
                         
-                        conn.on('error', (err) => {
-                            console.error('Connection error:', err);
+                        ui.peer.on('open', () => {
+                            console.log('🔌 Connessione a peer:', peerData.peerId);
+                            
+                            const conn = ui.peer.connect(peerData.peerId, {
+                                reliable: true,
+                                serialization: 'json'
+                            });
+                            
+                            ui.peerConnection = conn;
+                            
+                            conn.on('open', () => {
+                                console.log('✅ Connessione aperta');
+                                statusEl.innerHTML = `
+                                    <div class="flex items-center justify-center gap-2 text-sm text-green-400">
+                                        <div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+                                        <span>Connesso! In attesa dati...</span>
+                                    </div>
+                                `;
+                            });
+                            
+                            conn.on('data', (message) => {
+                                if (message.type === 'eazytrader-sync') {
+                                    console.log('📦 Dati ricevuti:', message.size, 'KB,', message.changes, 'modifiche');
+                                    
+                                    statusEl.innerHTML = `
+                                        <div class="flex items-center justify-center gap-2 text-sm text-blue-400">
+                                            <i class="ph-bold ph-spinner animate-spin"></i>
+                                            <span>${message.isIncremental ? 'Applicazione modifiche...' : 'Importazione dati...'}</span>
+                                        </div>
+                                    `;
+                                    
+                                    try {
+                                        // Decomprimi i dati
+                                        const decompressed = LZString.decompressFromBase64(message.data);
+                                        const deltaData = JSON.parse(decompressed);
+                                        
+                                        if (deltaData.isIncremental) {
+                                            // MERGE INCREMENTALE: aggiorna solo i record modificati
+                                            console.log('🔄 Merge incrementale in corso...');
+                                            
+                                            // Funzione helper per merge
+                                            const mergeArray = (localArray, remoteArray, key = 'id') => {
+                                                const merged = [...localArray];
+                                                
+                                                remoteArray.forEach(remoteItem => {
+                                                    const index = merged.findIndex(item => item[key] === remoteItem[key]);
+                                                    
+                                                    if (index !== -1) {
+                                                        // Aggiorna se il remoto è più recente
+                                                        const localItem = merged[index];
+                                                        if (!localItem.lastModified || 
+                                                            (remoteItem.lastModified && remoteItem.lastModified > localItem.lastModified)) {
+                                                            merged[index] = remoteItem;
+                                                        }
+                                                    } else {
+                                                        // Aggiungi nuovo record
+                                                        merged.push(remoteItem);
+                                                    }
+                                                });
+                                                
+                                                return merged;
+                                            };
+                                            
+                                            // Merge di ogni categoria
+                                            DataStore.data.trades = mergeArray(DataStore.data.trades, deltaData.trades);
+                                            DataStore.data.accounts = mergeArray(DataStore.data.accounts, deltaData.accounts);
+                                            DataStore.data.reviews = mergeArray(DataStore.data.reviews, deltaData.reviews);
+                                            DataStore.data.todos = mergeArray(DataStore.data.todos, deltaData.todos);
+                                            DataStore.data.weeklyGoals = mergeArray(DataStore.data.weeklyGoals, deltaData.weeklyGoals);
+                                            
+                                            // Aggiorna settings (sempre sovrascritti)
+                                            DataStore.data.settings = { ...DataStore.data.settings, ...deltaData.settings };
+                                            
+                                        } else {
+                                            // IMPORT COMPLETO: sovrascrivi tutto (prima sincronizzazione)
+                                            console.log('📥 Import completo in corso...');
+                                            DataStore.data = deltaData;
+                                        }
+                                        
+                                        // Salva localmente
+                                        DataStore.saveLocal();
+                                        
+                                        // Salva timestamp di sync
+                                        localStorage.setItem('eazytrader_last_p2p_sync', deltaData.syncTimestamp.toString());
+                                        
+                                        // Invia conferma
+                                        conn.send({ status: 'success' });
+                                        
+                                        statusEl.innerHTML = `
+                                            <div class="flex items-center justify-center gap-2 text-sm text-green-400">
+                                                <i class="ph-fill ph-check-circle text-xl"></i>
+                                                <span>${message.isIncremental ? `${message.changes} modifiche applicate!` : 'Dati importati con successo!'}</span>
+                                            </div>
+                                        `;
+                                        
+                                        setTimeout(() => {
+                                            ui.closeP2PSyncModal();
+                                            // Ricarica la pagina corrente per mostrare i nuovi dati
+                                            if (router.currentPage && ui[router.currentPage]) {
+                                                ui[router.currentPage]();
+                                            }
+                                        }, 2000);
+                                        
+                                    } catch (err) {
+                                        console.error('❌ Errore decompressione:', err);
+                                        statusEl.innerHTML = `
+                                            <div class="flex items-center justify-center gap-2 text-sm text-red-400">
+                                                <i class="ph-fill ph-warning-circle"></i>
+                                                <span>Errore durante l'importazione</span>
+                                            </div>
+                                        `;
+                                        conn.send({ status: 'error', message: err.message });
+                                    }
+                                }
+                            });
+                            
+                            conn.on('error', (err) => {
+                                console.error('❌ Errore connessione:', err);
+                                statusEl.innerHTML = `
+                                    <div class="flex items-center justify-center gap-2 text-sm text-red-400">
+                                        <i class="ph-fill ph-warning-circle"></i>
+                                        <span>Errore durante la connessione</span>
+                                    </div>
+                                `;
+                            });
+                        });
+                        
+                        ui.peer.on('error', (err) => {
+                            console.error('❌ Errore Peer:', err);
                             statusEl.innerHTML = `
-                                <div class="text-red-500 text-sm">
-                                    <i class="ph-bold ph-warning-circle"></i> Errore di connessione
+                                <div class="flex items-center justify-center gap-2 text-sm text-red-400">
+                                    <i class="ph-fill ph-warning-circle"></i>
+                                    <span>Errore durante la connessione P2P</span>
                                 </div>
                             `;
                         });
-                    });
-                    
-                    ui.peer.on('error', (err) => {
-                        console.error('Peer error:', err);
+                        
+                    } catch (err) {
+                        console.error('❌ Errore parsing QR:', err);
                         statusEl.innerHTML = `
-                            <div class="text-red-500 text-sm">
-                                <i class="ph-bold ph-warning-circle"></i> Errore: ${err.message}
+                            <div class="flex items-center justify-center gap-2 text-sm text-red-400">
+                                <i class="ph-fill ph-warning-circle"></i>
+                                <span>QR Code non valido</span>
                             </div>
                         `;
-                    });
-                    
+                        
+                        setTimeout(() => {
+                            ui.startQRScanner();
+                        }, 2000);
+                    }
                 }).catch(err => {
-                    console.error('Stop scanner error:', err);
+                    console.error('❌ Errore stop scanner:', err);
                 });
             },
             (errorMessage) => {
-                // Errore normale durante la scansione
+                // Errore di scanning (ignorabile)
             }
         ).catch(err => {
             statusEl.innerHTML = `
-                <div class="text-red-500 text-sm">
-                    <i class="ph-bold ph-warning-circle"></i> Impossibile accedere alla fotocamera
+                <div class="flex items-center justify-center gap-2 text-sm text-red-400">
+                    <i class="ph-fill ph-warning-circle"></i>
+                    <span>Impossibile accedere alla fotocamera</span>
                 </div>
             `;
             console.error('Camera error:', err);
@@ -2061,175 +1776,7 @@ const ui = {
         ui.closeModals();
     },
 
-    toggleTheme() { const n = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light'; document.documentElement.setAttribute('data-theme', n); localStorage.setItem('eazytrader_theme', n); },
-    
-    // ============================================
-    // Gun Sync UI Functions
-    // ============================================
-    
-    showGenerateQR() {
-        const modal = document.getElementById('modal-overlay');
-        modal.innerHTML = `
-            <div class="modal-content max-w-md mx-auto">
-                <div class="flex items-center justify-between mb-6">
-                    <h3 class="text-2xl font-bold flex items-center gap-3">
-                        <i class="ph-fill ph-qr-code text-blue-500"></i>
-                        Collega Dispositivo
-                    </h3>
-                    <button onclick="ui.closeModals()" class="w-10 h-10 rounded-full hover:bg-white/10 flex items-center justify-center transition-all">
-                        <i class="ph-bold ph-x text-xl"></i>
-                    </button>
-                </div>
-                
-                <div class="space-y-6">
-                    <p class="text-sm text-[var(--text-muted)]">
-                        Scansiona questo QR Code con l'altro dispositivo per collegarlo in modo sicuro. Il codice è valido per 24 ore.
-                    </p>
-                    
-                    <div id="qr-container" class="flex items-center justify-center p-8 bg-white rounded-2xl"></div>
-                    
-                    <div class="p-4 rounded-2xl bg-yellow-500/5 border border-yellow-500/20">
-                        <div class="flex items-start gap-3">
-                            <i class="ph-fill ph-warning text-yellow-500 text-xl mt-0.5"></i>
-                            <div class="text-xs text-[var(--text-muted)]">
-                                <strong class="text-yellow-500">Attenzione:</strong> Non condividere questo QR Code con nessuno. Contiene le chiavi di accesso ai tuoi dati criptati.
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <button onclick="ui.closeModals()" class="w-full btn-primary py-3 rounded-2xl font-bold">
-                        Chiudi
-                    </button>
-                </div>
-            </div>
-        `;
-        modal.classList.remove('hidden');
-        
-        // Genera il QR Code
-        setTimeout(async () => {
-            try {
-                await QRManager.showPairingQR('qr-container');
-            } catch (error) {
-                console.error('Errore generazione QR:', error);
-                alert('Errore durante la generazione del QR Code');
-                ui.closeModals();
-            }
-        }, 100);
-    },
-    
-    showScanQR() {
-        const modal = document.getElementById('modal-overlay');
-        modal.innerHTML = `
-            <div class="modal-content max-w-md mx-auto">
-                <div class="flex items-center justify-between mb-6">
-                    <h3 class="text-2xl font-bold flex items-center gap-3">
-                        <i class="ph-fill ph-camera text-purple-500"></i>
-                        Scansiona QR Code
-                    </h3>
-                    <button onclick="ui.closeScanQR()" class="w-10 h-10 rounded-full hover:bg-white/10 flex items-center justify-center transition-all">
-                        <i class="ph-bold ph-x text-xl"></i>
-                    </button>
-                </div>
-                
-                <div class="space-y-6">
-                    <p class="text-sm text-[var(--text-muted)]">
-                        Inquadra il QR Code mostrato sull'altro dispositivo per collegare i tuoi dati.
-                    </p>
-                    
-                    <div class="relative">
-                        <div id="qr-reader" class="w-full rounded-2xl overflow-hidden bg-black"></div>
-                        <div id="scan-status" class="mt-4 text-center text-sm text-[var(--text-muted)]">
-                            Inizializzazione fotocamera...
-                        </div>
-                    </div>
-                    
-                    <button onclick="ui.closeScanQR()" class="w-full btn-secondary py-3 rounded-2xl font-bold">
-                        Annulla
-                    </button>
-                </div>
-            </div>
-        `;
-        modal.classList.remove('hidden');
-        
-        // Avvia lo scanner
-        setTimeout(async () => {
-            const statusEl = document.getElementById('scan-status');
-            try {
-                statusEl.textContent = 'Cerca il QR Code...';
-                
-                await QRManager.startScanner(
-                    'qr-reader',
-                    (data) => {
-                        statusEl.textContent = '✅ QR Code rilevato! Importazione in corso...';
-                        setTimeout(() => {
-                            ui.closeScanQR();
-                            alert('✅ Dispositivo collegato con successo!\n\nI tuoi dati verranno sincronizzati automaticamente.');
-                            router.system(); // Ricarica la pagina system
-                        }, 1000);
-                    },
-                    (error) => {
-                        statusEl.textContent = '❌ ' + error.message;
-                        setTimeout(() => {
-                            ui.closeScanQR();
-                            alert('Errore durante la scansione:\n' + error.message);
-                        }, 2000);
-                    }
-                );
-            } catch (error) {
-                console.error('Errore scanner:', error);
-                statusEl.textContent = '❌ Impossibile avviare la fotocamera';
-                setTimeout(() => {
-                    ui.closeScanQR();
-                    alert('Impossibile accedere alla fotocamera.\nVerifica i permessi del browser.');
-                }, 2000);
-            }
-        }, 300);
-    },
-    
-    closeScanQR() {
-        QRManager.stopScanner();
-        ui.closeModals();
-    },
-    
-    async manualSync() {
-        if (!GunSync.isAuthenticated) {
-            alert('Devi prima collegare un dispositivo per sincronizzare i dati.');
-            return;
-        }
-        
-        try {
-            // Mostra indicatore di caricamento
-            const indicator = document.getElementById('autosave-indicator');
-            if (indicator) {
-                indicator.innerHTML = '<i class="ph-fill ph-arrows-clockwise animate-spin"></i><span>Sincronizzazione...</span>';
-                indicator.style.opacity = '1';
-            }
-            
-            // Forza sincronizzazione
-            await GunSync.syncData(DataStore.data);
-            
-            // Mostra successo
-            if (indicator) {
-                indicator.innerHTML = '<i class="ph-fill ph-check-circle"></i><span>Sincronizzato!</span>';
-                setTimeout(() => {
-                    indicator.style.opacity = '0';
-                }, 2000);
-            }
-        } catch (error) {
-            console.error('Errore sincronizzazione:', error);
-            alert('Errore durante la sincronizzazione:\n' + error.message);
-        }
-    },
-    
-    disconnectSync() {
-        if (!confirm('Vuoi davvero disconnettere questo dispositivo dalla sincronizzazione?\n\nI dati locali rimarranno intatti, ma non verranno più sincronizzati con gli altri dispositivi.')) {
-            return;
-        }
-        
-        GunSync.logout();
-        alert('✅ Dispositivo disconnesso dalla sincronizzazione.');
-        router.system(); // Ricarica la pagina system
-    },
+    toggleTheme() { const n = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light'; document.documentElement.getAttribute('data-theme', n); localStorage.setItem('eazytrader_theme', n); },
     
     populateSelects() { },
 
@@ -2884,7 +2431,9 @@ const ui = {
                 <div class="bg-[var(--bg-card)] border border-white/5 rounded-3xl p-6"><h3 class="text-lg font-bold mb-4 flex items-center gap-2"><i class="ph-duotone ph-currency-circle-dollar text-[var(--accent-blue)]"></i> Asset Preferiti</h3><div class="flex flex-wrap gap-2 mb-4">${renderTags('assets', s.assets)}</div><div class="flex gap-2"><input type="text" id="new-asset" class="bg-[var(--input-bg)] rounded-xl px-4 py-2 text-sm font-bold flex-1 outline-none focus:ring-1 focus:ring-[var(--accent-blue)] transition-all" placeholder="Es. EURUSD"><button onclick="DataStore.updateSetting('assets', 'add', document.getElementById('new-asset').value.toUpperCase()); ui.settings()" class="bg-[var(--accent-blue)] text-white px-4 py-2 rounded-xl font-bold"><i class="ph-bold ph-plus"></i></button></div></div>
                 <div class="bg-[var(--bg-card)] border border-white/5 rounded-3xl p-6"><h3 class="text-lg font-bold mb-4 flex items-center gap-2"><i class="ph-duotone ph-strategy text-[var(--accent-blue)]"></i> Strategie</h3><div class="flex flex-wrap gap-2 mb-4">${renderTags('strategies', s.strategies)}</div><div class="flex gap-2"><input type="text" id="new-strat" class="bg-[var(--input-bg)] rounded-xl px-4 py-2 text-sm font-bold flex-1 outline-none focus:ring-1 focus:ring-[var(--accent-blue)] transition-all" placeholder="Es. SMC"><button onclick="DataStore.updateSetting('strategies', 'add', document.getElementById('new-strat').value); ui.settings()" class="bg-[var(--accent-blue)] text-white px-4 py-2 rounded-xl font-bold"><i class="ph-bold ph-plus"></i></button></div></div>
                 <div class="bg-[var(--bg-card)] border border-white/5 rounded-3xl p-6"><h3 class="text-lg font-bold mb-4 flex items-center gap-2"><i class="ph-duotone ph-clock text-[var(--accent-blue)]"></i> Sessioni</h3><div class="flex flex-wrap gap-2 mb-4">${renderTags('sessions', s.sessions)}</div><div class="flex gap-2"><input type="text" id="new-sess" class="bg-[var(--input-bg)] rounded-xl px-4 py-2 text-sm font-bold flex-1 outline-none focus:ring-1 focus:ring-[var(--accent-blue)] transition-all" placeholder="Es. New York"><button onclick="DataStore.updateSetting('sessions', 'add', document.getElementById('new-sess').value); ui.settings()" class="bg-[var(--accent-blue)] text-white px-4 py-2 rounded-xl font-bold"><i class="ph-bold ph-plus"></i></button></div></div>
+                
                 <div class="bg-[var(--bg-card)] border border-white/5 rounded-3xl p-6 relative overflow-hidden"><div class="absolute inset-0 bg-black/60 backdrop-blur-sm z-10 flex items-center justify-center"><div class="text-center"><div class="w-16 h-16 rounded-full bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center mx-auto mb-3"><i class="ph-bold ph-lock text-3xl text-white"></i></div><p class="text-lg font-bold text-white mb-1">Prossimamente</p><p class="text-xs text-gray-300">Disponibile nella v12.0</p></div></div><h3 class="text-lg font-bold mb-4 flex items-center gap-2"><i class="ph-duotone ph-plugs-connected text-[var(--accent-blue)]"></i> Connessioni Broker</h3><div class="space-y-3 opacity-50"><div class="flex items-center gap-3 p-3 bg-[var(--input-bg)] rounded-xl"><div class="w-10 h-10 rounded-lg bg-blue-500/10 flex items-center justify-center"><i class="ph-fill ph-chart-line text-blue-500"></i></div><div class="flex-1"><p class="text-sm font-bold">TradeLocker</p><p class="text-xs text-[var(--text-muted)]">Sincronizzazione automatica trade</p></div></div><div class="flex items-center gap-3 p-3 bg-[var(--input-bg)] rounded-xl"><div class="w-10 h-10 rounded-lg bg-green-500/10 flex items-center justify-center"><i class="ph-fill ph-trend-up text-green-500"></i></div><div class="flex-1"><p class="text-sm font-bold">MetaTrader 5</p><p class="text-xs text-[var(--text-muted)]">Importa trade da MT5</p></div></div></div></div>
+                
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div class="bg-[var(--bg-card)] border border-white/5 rounded-3xl p-6">
                         <h3 class="text-lg font-bold mb-4">Gestione Dati</h3>
@@ -2927,84 +2476,11 @@ const ui = {
     // --- SYSTEM HUB (NEW PAGE) ---
     system() {
         const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-        const syncStatus = GunSync.getStatus();
         
         ui.container.innerHTML = `
                 <div class="fade-in max-w-4xl mx-auto pb-10">
                     <h2 class="text-4xl font-bold tracking-tight mb-8">System</h2>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-
-                        <!-- Sync Decentralizzato -->
-                        <div class="card-apple p-6 col-span-full">
-                            <div class="flex items-center justify-between mb-6">
-                                <div class="flex items-center gap-4">
-                                    <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center text-white shadow-lg">
-                                        <i class="ph-fill ph-cloud-arrow-up text-2xl"></i>
-                                    </div>
-                                    <div>
-                                        <h3 class="text-lg font-bold">Sync Decentralizzato</h3>
-                                        <p class="text-xs text-[var(--text-muted)]">Sincronizza i tuoi dispositivi senza server centrali</p>
-                                    </div>
-                                </div>
-                                <div class="flex items-center gap-2">
-                                    <div id="sync-status-indicator" class="w-3 h-3 rounded-full ${syncStatus.connected ? 'bg-green-500 animate-pulse' : 'bg-red-500'} shadow-lg"></div>
-                                    <span class="text-xs font-mono text-[var(--text-muted)]">${syncStatus.connected ? 'Connesso' : 'Offline'}</span>
-                                </div>
-                            </div>
-                            
-                            <!-- Info Status -->
-                            <div class="grid grid-cols-2 gap-4 mb-6">
-                                <div class="glass p-4 rounded-2xl">
-                                    <div class="text-xs text-[var(--text-muted)] mb-1">Autenticazione</div>
-                                    <div class="font-bold flex items-center gap-2">
-                                        ${syncStatus.authenticated ? '<i class="ph-fill ph-check-circle text-green-500"></i> Attiva' : '<i class="ph-fill ph-x-circle text-red-500"></i> Non attiva'}
-                                    </div>
-                                </div>
-                                <div class="glass p-4 rounded-2xl">
-                                    <div class="text-xs text-[var(--text-muted)] mb-1">Relay Peers</div>
-                                    <div class="font-bold">${syncStatus.peers || 0} nodi</div>
-                                </div>
-                                ${syncStatus.publicKey ? `
-                                <div class="glass p-4 rounded-2xl col-span-full">
-                                    <div class="text-xs text-[var(--text-muted)] mb-1">Chiave Pubblica</div>
-                                    <div class="font-mono text-xs break-all">${syncStatus.publicKey}</div>
-                                </div>
-                                ` : ''}
-                            </div>
-                            
-                            <!-- Actions -->
-                            <div class="flex flex-col sm:flex-row gap-3">
-                                ${!syncStatus.authenticated ? `
-                                    <button onclick="ui.showGenerateQR()" class="flex-1 btn-primary py-3 rounded-2xl font-bold flex items-center justify-center gap-2 bg-gradient-to-r from-blue-500 to-cyan-500 hover:shadow-xl transition-all">
-                                        <i class="ph-bold ph-qr-code"></i>
-                                        Collega Nuovo Dispositivo
-                                    </button>
-                                    <button onclick="ui.showScanQR()" class="flex-1 btn-primary py-3 rounded-2xl font-bold flex items-center justify-center gap-2 bg-gradient-to-r from-purple-500 to-pink-500 hover:shadow-xl transition-all">
-                                        <i class="ph-bold ph-camera"></i>
-                                        Scansiona per Collegare
-                                    </button>
-                                ` : `
-                                    <button onclick="ui.manualSync()" class="flex-1 btn-primary py-3 rounded-2xl font-bold flex items-center justify-center gap-2 bg-gradient-to-r from-green-500 to-emerald-500 hover:shadow-xl transition-all">
-                                        <i class="ph-bold ph-arrows-clockwise"></i>
-                                        Sincronizza Ora
-                                    </button>
-                                    <button onclick="ui.disconnectSync()" class="flex-1 btn-secondary py-3 rounded-2xl font-bold flex items-center justify-center gap-2 border-2 border-red-500/30 text-red-500 hover:bg-red-500/10 transition-all">
-                                        <i class="ph-bold ph-sign-out"></i>
-                                        Disconnetti
-                                    </button>
-                                `}
-                            </div>
-                            
-                            <!-- Info E2EE -->
-                            <div class="mt-6 p-4 rounded-2xl bg-blue-500/5 border border-blue-500/20">
-                                <div class="flex items-start gap-3">
-                                    <i class="ph-fill ph-shield-check text-blue-500 text-xl mt-0.5"></i>
-                                    <div class="text-xs text-[var(--text-muted)]">
-                                        <strong class="text-blue-500">Crittografia End-to-End:</strong> I tuoi dati sono criptati localmente prima di lasciare il dispositivo. I relay peers non possono leggere le tue informazioni.
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
 
                         <div onclick="router.navigate('accounts')" class="card-apple p-6 flex items-center justify-between cursor-pointer hover:border-[var(--accent-blue)]/50">
                             <div class="flex items-center gap-4">
@@ -3044,16 +2520,26 @@ const ui = {
                             </div>
                             <span class="text-xs font-bold uppercase text-[var(--accent-blue)]">Switch</span>
                         </div>
+
+                        <div class="card-apple p-6 flex items-center justify-between relative overflow-hidden opacity-60">
+                            <div class="absolute top-2 right-2 z-20">
+                                <div class="px-2 py-0.5 rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-[10px] font-bold shadow-lg">
+                                    v12.0
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-4">
+                                <div class="w-12 h-12 rounded-xl bg-cyan-500/10 flex items-center justify-center text-cyan-500">
+                                    <i class="ph-fill ph-cloud-arrow-up text-2xl"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-lg font-bold">Sync Decentralizzato</h3>
+                                    <p class="text-xs text-[var(--text-muted)]">Sincronizza su più dispositivi.</p>
+                                </div>
+                            </div>
+                            <span class="text-xs font-bold uppercase text-gray-400">Soon</span>
+                        </div>
                     </div>
                 </div>`;
-        
-        // Setup listener per aggiornamenti stato connessione
-        GunSync.onConnectionChange((connected, authenticated) => {
-            const indicator = document.getElementById('sync-status-indicator');
-            if (indicator) {
-                indicator.className = `w-3 h-3 rounded-full shadow-lg ${connected ? 'bg-green-500 animate-pulse' : 'bg-red-500'}`;
-            }
-        });
     },
 
     toastTimeout: null,
@@ -3285,7 +2771,6 @@ const ui = {
         const allReviews = DataStore.data.reviews.sort((a, b) => new Date(b.date) - new Date(a.date));
         const weekly = allReviews.filter(r => r.type === 'weekly');
         const daily = allReviews.filter(r => r.type === 'daily');
-        const goals = DataStore.data.weeklyGoals || [];
         const now = new Date(); const startOfWeek = new Date(now); const day = startOfWeek.getDay() || 7; if (day !== 1) startOfWeek.setHours(-24 * (day - 1)); startOfWeek.setHours(0, 0, 0, 0);
 
         const weeklyTrades = DataStore.data.trades.filter(t => new Date(t.date) >= startOfWeek && t.status === 'executed');
@@ -3297,186 +2782,146 @@ const ui = {
         const winRate = totalCount ? ((winCount / totalCount) * 100).toFixed(1) : 0;
         const bestTrade = executedTradesForStats.length > 0 ? [...executedTradesForStats].sort((a, b) => (parseFloat(b.pnl) || 0) - (parseFloat(a.pnl) || 0))[0] : null;
 
-        const limit = 3;
-        const visibleWeekly = ui.reviewState.showAllWeekly ? weekly : weekly.slice(0, limit);
-        const visibleDaily = ui.reviewState.showAllDaily ? daily : daily.slice(0, limit);
         const activeTab = ui.reviewState.reviewTab || 'daily';
+        
+        // Genera calendario
+        const currentMonth = ui.reviewState.currentMonth !== undefined ? ui.reviewState.currentMonth : now.getMonth();
+        const currentYear = ui.reviewState.currentYear !== undefined ? ui.reviewState.currentYear : now.getFullYear();
+        const firstDay = new Date(currentYear, currentMonth, 1);
+        const lastDay = new Date(currentYear, currentMonth + 1, 0);
+        const startDay = firstDay.getDay() === 0 ? 6 : firstDay.getDay() - 1;
+        const daysInMonth = lastDay.getDate();
+        
+        // Mappa revisioni per data
+        const reviewsByDate = {};
+        (activeTab === 'daily' ? daily : weekly).forEach(r => {
+            const dateKey = new Date(r.date).toISOString().split('T')[0];
+            reviewsByDate[dateKey] = r;
+        });
 
         ui.container.innerHTML = `
-        <div class="fade-in h-full flex flex-col lg:flex-row gap-6">
-            <!-- Main Content -->
-            <div class="flex-1 flex flex-col min-w-0">
-                <!-- Header with Tabs and Button -->
-                <div class="flex flex-col gap-4 mb-8 pb-6 border-b border-white/5">
-                    <!-- Title and Tabs Row -->
-                    <div class="flex items-end justify-between gap-8">
-                        <div class="flex-1">
-                            <h2 class="text-3xl md:text-4xl font-bold tracking-tight mb-4">Revisioni</h2>
-                            <p class="text-xs text-[var(--text-muted)] font-bold uppercase tracking-widest mb-4">Analizza i tuoi progressi</p>
-                            <!-- Tabs -->
-                            <div class="flex gap-2">
-                                <button onclick="ui.switchReviewTab('daily')" class="px-4 py-2 rounded-lg font-bold text-xs uppercase tracking-wide transition-all ${activeTab === 'daily' ? 'bg-[var(--accent-blue)] text-white shadow-lg' : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-white/5'}">
-                                    <i class="ph-bold ph-notebook mr-1.5"></i>Giornaliere
-                                </button>
-                                <button onclick="ui.switchReviewTab('weekly')" class="px-4 py-2 rounded-lg font-bold text-xs uppercase tracking-wide transition-all ${activeTab === 'weekly' ? 'bg-[var(--accent-blue)] text-white shadow-lg' : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-white/5'}">
-                                    <i class="ph-bold ph-calendar mr-1.5"></i>Settimanali
-                                </button>
-                            </div>
-                        </div>
-                        <!-- Button Right aligned -->
-                        <button onclick="ui.editReview()" class="bg-[var(--accent-blue)] text-white px-4 py-2 rounded-xl font-bold hover:opacity-90 transition-opacity flex items-center gap-2">
-                            <i class="ph-bold ph-plus"></i>Nuovo
-                        </button>
-                    </div>
-                </div>
+        <div class="fade-in h-full flex flex-col">
+            <!-- Header -->
+            <div class="flex items-center justify-between mb-6">
+                <h2 class="text-2xl font-bold tracking-tight text-[var(--text-main)]">Revisioni</h2>
+                <button onclick="ui.editReview()" class="bg-[var(--accent-blue)] hover:bg-blue-600 text-white px-4 py-2 rounded-xl font-semibold text-sm transition-all flex items-center gap-2">
+                    <i class="ph-bold ph-plus"></i>
+                    <span>Nuova</span>
+                </button>
+            </div>
 
-                <!-- Content -->
-                <div class="flex-1 overflow-y-auto custom-scrollbar">
-                    ${activeTab === 'weekly' ? `
-                        <!-- Weekly Section -->
-                        <div class="space-y-4 pb-6">
-                            ${visibleWeekly.length > 0 ? `
-                                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                    ${visibleWeekly.map(r => ui.renderCompactReviewCard(r, null, 'weekly')).join('')}
-                                </div>
-                                ${weekly.length > limit ? `
-                                    <div class="flex justify-center pt-2">
-                                        <button onclick="ui.toggleReviewLimit('weekly')" class="px-4 py-2 bg-white/5 hover:bg-white/10 rounded-lg font-bold text-xs text-[var(--accent-blue)] transition-all">
-                                            ${ui.reviewState.showAllWeekly ? '↑ Meno' : '↓ Tutte (' + weekly.length + ')'}
-                                        </button>
-                                    </div>
-                                ` : ''}
-                            ` : `
-                                <div class="flex flex-col items-center justify-center py-12 text-center opacity-50">
-                                    <i class="ph-duotone ph-calendar text-4xl mb-3 text-[var(--text-muted)]"></i>
-                                    <p class="text-sm font-bold text-[var(--text-main)]">Nessuna revisione settimanale</p>
-                                    <p class="text-xs text-[var(--text-muted)] mt-1">Creane una nuova</p>
-                                </div>
-                            `}
-                        </div>
-                    ` : `
-                        <!-- Daily Section -->
-                        <div class="space-y-3 pb-6">
-                            ${visibleDaily.length > 0 ? `
-                                <div class="space-y-3">
-                                    ${visibleDaily.map((r, i) => { const trueCount = daily.length - i; return ui.renderCompactReviewCard(r, trueCount, 'daily'); }).join('')}
-                                </div>
-                                ${daily.length > limit ? `
-                                    <div class="flex justify-center pt-2">
-                                        <button onclick="ui.toggleReviewLimit('daily')" class="px-4 py-2 bg-white/5 hover:bg-white/10 rounded-lg font-bold text-xs text-[var(--accent-blue)] transition-all">
-                                            ${ui.reviewState.showAllDaily ? '↑ Meno' : '↓ Tutti (' + daily.length + ')'}
-                                        </button>
-                                    </div>
-                                ` : ''}
-                            ` : `
-                                <div class="flex flex-col items-center justify-center py-12 text-center opacity-50">
-                                    <i class="ph-duotone ph-notebook text-4xl mb-3 text-[var(--text-muted)]"></i>
-                                    <p class="text-sm font-bold text-[var(--text-main)]">Nessun diario giornaliero</p>
-                                    <p class="text-xs text-[var(--text-muted)] mt-1">Creane uno nuovo</p>
-                                </div>
-                            `}
-                        </div>
-                    `}
+            <!-- Stats Row -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+                <div class="bg-white/5 rounded-xl p-3 border border-white/10">
+                    <p class="text-xs text-[var(--text-muted)] mb-1">Totali</p>
+                    <p class="text-2xl font-bold text-[var(--text-main)]">${allReviews.length}</p>
+                </div>
+                <div class="bg-white/5 rounded-xl p-3 border border-white/10">
+                    <p class="text-xs text-[var(--text-muted)] mb-1">Giornaliere</p>
+                    <p class="text-2xl font-bold text-blue-400">${daily.length}</p>
+                </div>
+                <div class="bg-white/5 rounded-xl p-3 border border-white/10">
+                    <p class="text-xs text-[var(--text-muted)] mb-1">Settimanali</p>
+                    <p class="text-2xl font-bold text-purple-400">${weekly.length}</p>
+                </div>
+                <div class="bg-gradient-to-br from-${weeklyPnl >= 0 ? 'green' : 'red'}-500/10 to-transparent rounded-xl p-3 border border-${weeklyPnl >= 0 ? 'green' : 'red'}-500/20">
+                    <p class="text-xs text-[var(--text-muted)] mb-1">P&L Week</p>
+                    <p class="text-xl font-bold ${weeklyPnl >= 0 ? 'text-green-400' : 'text-red-400'}">${ui.formatCurrency(weeklyPnl)}</p>
                 </div>
             </div>
 
-            <!-- Right Sidebar -->
-            <div class="lg:w-80 flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
-                <!-- Performance Stats -->
-                <div class="bg-[var(--bg-card)] border border-white/5 rounded-2xl p-5">
-                    <div class="flex items-center gap-2 mb-4">
-                        <i class="ph-bold ph-chart-bar text-[var(--accent-blue)] text-xl"></i>
-                        <h3 class="text-sm font-bold text-[var(--text-main)]">Performance Settimanale</h3>
+            <!-- Tabs -->
+            <div class="flex justify-center mb-4">
+                <div class="inline-flex bg-white/5 rounded-xl p-1 border border-white/10">
+                    <button onclick="ui.switchReviewTab('daily')" class="px-5 py-2 rounded-lg font-semibold text-xs transition-all ${activeTab === 'daily' ? 'bg-[var(--accent-blue)] text-white' : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'}">
+                        Giornaliere
+                    </button>
+                    <button onclick="ui.switchReviewTab('weekly')" class="px-5 py-2 rounded-lg font-semibold text-xs transition-all ${activeTab === 'weekly' ? 'bg-[var(--accent-blue)] text-white' : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'}">
+                        Settimanali
+                    </button>
+                </div>
+            </div>
+
+            <!-- Month Navigator -->
+            <div class="flex items-center justify-between mb-4 px-4">
+                <button onclick="ui.changeReviewMonth(-1)" class="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 flex items-center justify-center transition-all">
+                    <i class="ph-bold ph-caret-left text-[var(--text-muted)]"></i>
+                </button>
+                <h3 class="text-lg font-bold text-[var(--text-main)]">
+                    ${new Date(currentYear, currentMonth).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })}
+                </h3>
+                <button onclick="ui.changeReviewMonth(1)" class="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 flex items-center justify-center transition-all">
+                    <i class="ph-bold ph-caret-right text-[var(--text-muted)]"></i>
+                </button>
+            </div>
+
+            <!-- Calendar Grid -->
+            <div class="flex-1 overflow-y-auto custom-scrollbar">
+                <div class="bg-white/5 rounded-xl border border-white/10 p-2">
+                    <!-- Day Headers -->
+                    <div class="grid grid-cols-7 gap-0.5 mb-1">
+                        ${['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'].map(d => 
+                            `<div class="text-center text-[8px] font-bold uppercase tracking-wider text-[var(--text-muted)] py-0.5">${d}</div>`
+                        ).join('')}
                     </div>
-                    <div class="space-y-4">
-                        <div class="p-4 rounded-xl bg-gradient-to-br from-${weeklyPnl >= 0 ? 'green' : 'red'}-500/10 to-transparent border border-${weeklyPnl >= 0 ? 'green' : 'red'}-500/20">
-                            <p class="text-xs text-[var(--text-muted)] font-bold uppercase mb-2">P&L Totale</p>
-                            <p class="text-3xl font-bold tracking-tight ${weeklyPnl >= 0 ? 'text-green-400' : 'text-red-400'}">${ui.formatCurrency(weeklyPnl)}</p>
-                        </div>
-                        <div class="grid grid-cols-3 gap-3">
-                            <div class="bg-white/5 rounded-xl p-3 text-center border border-white/10">
-                                <p class="text-lg font-bold text-[var(--text-main)]">${winRate}%</p>
-                                <p class="text-[10px] text-[var(--text-muted)] font-bold mt-1">Win Rate</p>
-                            </div>
-                            <div class="bg-white/5 rounded-xl p-3 text-center border border-white/10">
-                                <p class="text-lg font-bold text-[var(--text-main)]">${totalCount}</p>
-                                <p class="text-[10px] text-[var(--text-muted)] font-bold mt-1">Trades</p>
-                            </div>
-                            <div class="bg-white/5 rounded-xl p-3 text-center border border-white/10">
-                                <p class="text-lg font-bold text-[var(--text-main)]">${missedTradesCount}</p>
-                                <p class="text-[10px] text-[var(--text-muted)] font-bold mt-1">Missed</p>
-                            </div>
-                        </div>
-                        ${bestTrade ? `
-                            <div onclick="ui.showTradeDetail(${bestTrade.id})" class="p-4 rounded-xl bg-gradient-to-br from-yellow-500/10 to-transparent border border-yellow-500/30 cursor-pointer hover:bg-yellow-500/20 transition-all group">
-                                <div class="flex items-center gap-2 mb-2">
-                                    <i class="ph-fill ph-trophy text-yellow-400 text-lg"></i>
-                                    <p class="text-xs font-bold uppercase text-yellow-400">Best Trade</p>
-                                </div>
-                                <div class="flex justify-between items-center gap-2">
-                                    <span class="text-base font-bold text-white">${bestTrade.asset}</span>
-                                    <span class="text-green-400 font-mono font-bold text-base">${ui.formatCurrency(bestTrade.pnl)}</span>
-                                </div>
-                            </div>
-                        ` : ''}
+                    
+                    <!-- Calendar Days -->
+                    <div class="grid grid-cols-7 gap-0.5">
+                        ${Array.from({ length: startDay }).map(() => '<div class="aspect-square"></div>').join('')}
+                        ${Array.from({ length: daysInMonth }).map((_, i) => {
+                            const day = i + 1;
+                            const date = new Date(currentYear, currentMonth, day);
+                            const dateKey = date.toISOString().split('T')[0];
+                            const review = reviewsByDate[dateKey];
+                            const isToday = date.toDateString() === now.toDateString();
+                            
+                            if (review) {
+                                return ui.renderCompactReviewCard(review, null, activeTab);
+                            } else {
+                                return `<div onclick="ui.editReview(null, '${dateKey}')" class="aspect-square rounded-md border border-white/5 ${isToday ? 'border-[var(--accent-blue)]' : ''} hover:border-white/20 hover:bg-white/5 cursor-pointer transition-all flex items-center justify-center">
+                                    <span class="text-sm font-semibold text-[var(--text-muted)] ${isToday ? 'text-[var(--accent-blue)]' : ''}">${day}</span>
+                                </div>`;
+                            }
+                        }).join('')}
                     </div>
                 </div>
             </div>
         </div>`;
 
-        // Initialize tab state if not exists
-        if (!ui.reviewState) ui.reviewState = { showAllWeekly: false, showAllDaily: false, reviewTab: 'weekly' };
+        if (!ui.reviewState) ui.reviewState = { reviewTab: 'daily', currentMonth: now.getMonth(), currentYear: now.getFullYear() };
     },
     switchReviewTab(tab) { if (!ui.reviewState) ui.reviewState = {}; ui.reviewState.reviewTab = tab; router.review(); },
+    changeReviewMonth(delta) { 
+        const now = new Date();
+        if (!ui.reviewState) ui.reviewState = { currentMonth: now.getMonth(), currentYear: now.getFullYear(), reviewTab: 'daily' };
+        let newMonth = (ui.reviewState.currentMonth !== undefined ? ui.reviewState.currentMonth : now.getMonth()) + delta;
+        let newYear = ui.reviewState.currentYear !== undefined ? ui.reviewState.currentYear : now.getFullYear();
+        if (newMonth > 11) { newMonth = 0; newYear++; }
+        if (newMonth < 0) { newMonth = 11; newYear--; }
+        ui.reviewState.currentMonth = newMonth;
+        ui.reviewState.currentYear = newYear;
+        router.review();
+    },
     toggleReviewLimit(type) { if (type === 'weekly') ui.reviewState.showAllWeekly = !ui.reviewState.showAllWeekly; if (type === 'daily') ui.reviewState.showAllDaily = !ui.reviewState.showAllDaily; router.review(); },
     
     renderCompactReviewCard(r, number, type) {
         const isWeekly = r.type === 'weekly';
-        const statusLabel = r.status === 'completed' ? '✓' : '○';
-        const statusLabelColor = r.status === 'completed' ? 'text-green-400' : 'text-yellow-400';
+        const moodColor = r.mood === 'pessimista' ? 'red' : r.mood === 'ottimista' ? 'green' : 'gray';
+        const isCompleted = r.status === 'completed';
         
         return `
-        <div onclick="ui.viewReview(${r.id})" class="group bg-[var(--bg-card)] hover:bg-[var(--input-bg)] border border-white/5 hover:border-[var(--accent-blue)]/30 p-3 rounded-xl cursor-pointer transition-all duration-300 relative overflow-hidden hover:shadow-lg hover:shadow-blue-500/10">
-            <div class="relative z-10 flex flex-col">
-                <!-- Header compatto -->
-                <div class="flex items-start justify-between gap-2 mb-2">
-                    <div class="flex items-center gap-1.5 min-w-0">
-                        ${number ? `<div class="bg-[var(--accent-blue)] text-white text-[9px] font-extrabold w-5 h-5 rounded-full flex items-center justify-center shrink-0">#${number}</div>` : ''}
-                        <span class="text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded ${isWeekly ? 'bg-blue-500/15 text-blue-400' : 'bg-purple-500/15 text-purple-400'} shrink-0">${isWeekly ? '📅' : '📝'}</span>
-                    </div>
-                    <span class="text-[10px] font-bold ${statusLabelColor} shrink-0">${statusLabel}</span>
-                </div>
-                
-                <!-- Date compatta -->
-                <p class="text-[9px] text-[var(--text-muted)] font-bold mb-1.5 line-clamp-1">
-                    ${new Date(r.date).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: '2-digit' })}
-                </p>
-                
-                <!-- Content -->
-                <p class="text-xs text-[var(--text-main)] leading-tight line-clamp-2 opacity-90 group-hover:opacity-100 mb-2">
-                    ${r.generalNote || '<span class="italic opacity-30">Nessuna nota...</span>'}
-                </p>
-                
-                <!-- Bad trades section -->
-                ${(isWeekly && r.bad) ? `
-                    <div class="text-[9px] text-red-300 bg-red-500/5 rounded p-1.5 mb-2 line-clamp-1 border-l-2 border-red-500/30">
-                        ${r.bad}
-                    </div>
-                ` : ''}
-                
-                <!-- Mood or Status -->
-                <div class="flex items-center justify-between pt-1.5 border-t border-white/5">
-                    ${r.status === 'completed' ? `
-                        <div class="flex items-center gap-1.5">
-
-                            <span class="text-[8px] font-bold uppercase tracking-wider text-[var(--text-muted)]">${r.mood === 'pessimista' ? 'Pessimista' : r.mood === 'ottimista' ? 'Ottimista' : 'Neutro'}</span>
-                        </div>
-                    ` : `
-                        <span class="text-[8px] font-bold uppercase tracking-wider text-yellow-400">○ Bozza</span>
-                    `}
-                    <i class="ph-bold ph-caret-right text-[9px] text-[var(--text-muted)] group-hover:text-[var(--accent-blue)] transition-colors"></i>
-                </div>
-            </div>
+        <div onclick="ui.viewReview(${r.id})" class="group relative bg-[var(--bg-card)] hover:bg-white/5 border border-white/10 hover:border-[var(--accent-blue)] rounded-md cursor-pointer transition-all aspect-square flex flex-col items-center justify-center">
+            
+            <!-- Icon -->
+            <i class="ph-bold ${isWeekly ? 'ph-calendar-blank' : 'ph-notebook'} text-[9px] text-[var(--text-muted)] group-hover:text-[var(--accent-blue)] transition-colors mt-0.5"></i>
+            
+            <!-- Date -->
+            <p class="text-lg font-bold text-[var(--text-main)] leading-none">
+                ${new Date(r.date).getDate()}
+            </p>
+            
+            <!-- Status Indicator -->
+            <div class="absolute bottom-0.5 w-10 h-1 rounded-full ${isCompleted ? 'bg-green-500' : 'bg-orange-500'}"></div>
         </div>`;
     },
     
@@ -4183,15 +3628,16 @@ const ui = {
     },
 
     // --- REVIEW ACTIONS ---
-    saveReview(isDraft) { const idVal = document.getElementById('r-id').value; const r = { id: idVal ? parseInt(idVal) : Date.now(), date: new Date().toISOString(), type: document.getElementById('r-type').value, status: isDraft ? 'in_progress' : 'completed', rating: 0, mood: document.getElementById('r-mood').value, icon: '📝', generalNote: document.getElementById('r-general-note').value, errors: document.getElementById('r-errors').value, improvements: document.getElementById('r-improvements').value }; DataStore.addReview(r); ui.closeModals(); if (router.currentPage === 'review') router.review(); },
+    saveReview(isDraft) { const idVal = document.getElementById('r-id').value; const dateVal = document.getElementById('r-date').value; const r = { id: idVal ? parseInt(idVal) : Date.now(), date: dateVal ? new Date(dateVal).toISOString() : new Date().toISOString(), type: document.getElementById('r-type').value, status: isDraft ? 'in_progress' : 'completed', rating: 0, mood: document.getElementById('r-mood').value, icon: '📝', generalNote: document.getElementById('r-general-note').value, errors: document.getElementById('r-errors').value, improvements: document.getElementById('r-improvements').value }; DataStore.addReview(r); ui.closeModals(); if (router.currentPage === 'review') router.review(); },
     deleteReviewFromModalView(id) { if (id && confirm('Eliminare questa pagina di diario?')) { DataStore.deleteReview(id); ui.closeModals(); if (router.currentPage === 'review') router.review(); } },
     deleteReviewFromModal() { const id = document.getElementById('r-id').value; ui.deleteReviewFromModalView(id); },
     
     // Renders the *entire* review modal content string (minimal + subtle blue accents)
-    renderReviewModalContent(r, isEdit) {
+    renderReviewModalContent(r, isEdit, presetDate) {
         const data = r || { id: '', type: 'daily', generalNote: '', good: '', bad: '', lesson: '' };
         const isDaily = data.type === 'daily';
         const title = isEdit ? `Modifica${isDaily ? ' Diario' : ' Revisione'}` : `Nuova${isDaily ? ' Giornaliera' : ' Settimanale'}`;
+        const defaultDate = presetDate || (data.date ? new Date(data.date).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]);
         
         return `
             <div class="absolute inset-0 bg-black/20 backdrop-blur-md transition-opacity duration-300" onclick="ui.closeModals()"></div>
@@ -4219,6 +3665,15 @@ const ui = {
                     <input type="hidden" id="r-type" value="${data.type}">
 
                     <div class="space-y-5">
+                        
+                        <!-- Date Selector -->
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-widest text-[var(--text-muted)] mb-2">Data</label>
+                            <div class="relative">
+                                <input type="date" id="r-date" value="${defaultDate}" class="w-full bg-gradient-to-br from-white/5 to-white/[0.02] border border-white/10 rounded-xl px-4 py-3.5 text-sm text-[var(--text-main)] focus:border-[var(--accent-blue)] focus:from-[var(--accent-blue)]/5 focus:to-[var(--accent-blue)]/[0.02] transition-all focus:ring-2 focus:ring-[var(--accent-blue)]/20 font-semibold outline-none">
+                                <i class="ph-bold ph-calendar-blank absolute right-4 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none text-lg"></i>
+                            </div>
+                        </div>
                         
                         <!-- Type Selector -->
                         <div>
@@ -4311,92 +3766,66 @@ const ui = {
         if (!modal) return;
         
         const isDaily = r.type === 'daily';
-        const moodEmoji = r.mood === 'pessimista' ? '😞' : r.mood === 'ottimista' ? '😊' : '😐';
-        const moodColor = r.mood === 'pessimista' ? 'red' : r.mood === 'ottimista' ? 'green' : 'yellow';
+        const moodEmoji = r.mood === 'pessimista' ? '�' : r.mood === 'ottimista' ? '😊' : '😐';
+        const moodColor = r.mood === 'pessimista' ? 'red' : r.mood === 'ottimista' ? 'green' : 'gray';
         
         modal.innerHTML = `
-            <div class="absolute inset-0 bg-black/20 backdrop-blur-md transition-opacity duration-300" onclick="ui.closeModals()"></div>
-            <div class="relative bg-[var(--bg-card)] rounded-[32px] overflow-hidden shadow-2xl transform transition-all scale-100 flex flex-col" style="width: 700px; max-height: 85vh;">
+            <div class="absolute inset-0 bg-black/40 backdrop-blur-sm transition-opacity duration-300" onclick="ui.closeModals()"></div>
+            <div class="relative bg-[var(--bg-card)] rounded-3xl overflow-hidden shadow-2xl transform transition-all scale-100 flex flex-col border border-white/10" style="width: 650px; max-height: 85vh;">
                 
-                <!-- Header -->
-                <div class="flex items-center justify-between px-8 py-6 border-b border-white/5 bg-gradient-to-r from-${moodColor}-500/5 to-transparent">
+                <!-- Header Minimale -->
+                <div class="flex items-center justify-between px-8 py-6 border-b border-white/10">
                     <div class="flex items-center gap-4">
-                        <div class="w-14 h-14 rounded-2xl flex items-center justify-center transition-all ${isDaily ? 'bg-blue-500/15 text-blue-400' : 'bg-purple-500/15 text-purple-400'}">
-                            <i class="ph-bold ${isDaily ? 'ph-notebook' : 'ph-brain'} text-2xl"></i>
-                        </div>
+                        <div class="text-4xl">${moodEmoji}</div>
                         <div>
-                            <h3 class="text-xl font-bold text-[var(--text-main)]">${isDaily ? 'Revisione Giornaliera' : 'Revisione Settimanale'}</h3>
-                            <p class="text-xs text-[var(--text-muted)] font-medium mt-1">${new Date(r.date).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                            <h3 class="text-lg font-semibold text-[var(--text-main)]">${isDaily ? 'Revisione Giornaliera' : 'Revisione Settimanale'}</h3>
+                            <p class="text-xs text-[var(--text-muted)] mt-1">${new Date(r.date).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
                         </div>
                     </div>
-                    <button onclick="ui.closeModals()" class="group w-10 h-10 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center transition-all text-[var(--text-muted)] hover:text-[var(--text-main)]">
-                        <i class="ph-bold ph-x text-lg group-hover:rotate-90 transition-transform"></i>
+                    <button onclick="ui.closeModals()" class="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center transition-all text-[var(--text-muted)] hover:text-[var(--text-main)]">
+                        <i class="ph-bold ph-x text-lg"></i>
                     </button>
                 </div>
 
-                <!-- Content -->
+                <!-- Content Pulito -->
                 <div class="flex-1 overflow-y-auto custom-scrollbar px-8 py-6">
-                    <div class="space-y-6">
+                    <div class="space-y-5">
                         
-                        <!-- Mood Display -->
-                        <div class="flex items-center justify-center">
-                            <div class="flex items-center gap-3 px-5 py-3 rounded-2xl border-2 border-${moodColor}-500/30 bg-${moodColor}-500/10">
-                                <div class="text-center">
-                                    <p class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] mb-1">Mood</p>
-                                    <p class="text-lg font-bold text-[var(--text-main)] capitalize">${r.mood}</p>
-                                </div>
-                            </div>
-                        </div>
-
                         <!-- Main Reflection -->
                         ${r.generalNote ? `
-                        <div class="bg-white/5 border border-white/10 rounded-2xl p-5">
-                            <div class="flex items-center gap-2 mb-3">
-                                <i class="ph-bold ph-chat-text text-lg text-[var(--accent-blue)]"></i>
-                                <h4 class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">Riflessione</h4>
-                            </div>
+                        <div class="bg-white/5 rounded-2xl p-5 border border-white/10">
+                            <h4 class="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-3">Riflessione</h4>
                             <p class="text-sm text-[var(--text-main)] leading-relaxed">${r.generalNote}</p>
                         </div>
                         ` : ''}
 
-                        <!-- Errors and Improvements -->
-                        <div class="grid grid-cols-2 gap-4">
-                            ${r.errors ? `
-                            <div class="bg-gradient-to-br from-red-500/5 to-red-500/[0.02] border border-red-500/20 rounded-xl p-4">
-                                <div class="flex items-center gap-2 mb-2">
-                                    <div class="w-7 h-7 rounded-lg bg-red-500/20 flex items-center justify-center">
-                                        <i class="ph-bold ph-warning-circle text-base text-red-400"></i>
-                                    </div>
-                                    <h4 class="text-xs font-bold uppercase tracking-wider text-red-400">Errori</h4>
-                                </div>
-                                <p class="text-xs text-[var(--text-main)] leading-relaxed pl-9">${r.errors}</p>
-                            </div>
-                            ` : '<div></div>'}
-                            
-                            ${r.improvements ? `
-                            <div class="bg-gradient-to-br from-green-500/5 to-green-500/[0.02] border border-green-500/20 rounded-xl p-4">
-                                <div class="flex items-center gap-2 mb-2">
-                                    <div class="w-7 h-7 rounded-lg bg-green-500/20 flex items-center justify-center">
-                                        <i class="ph-bold ph-chart-line-up text-base text-green-400"></i>
-                                    </div>
-                                    <h4 class="text-xs font-bold uppercase tracking-wider text-green-400">Miglioramenti</h4>
-                                </div>
-                                <p class="text-xs text-[var(--text-main)] leading-relaxed pl-9">${r.improvements}</p>
-                            </div>
-                            ` : '<div></div>'}
+                        <!-- Errors -->
+                        ${r.errors ? `
+                        <div class="bg-red-500/5 rounded-2xl p-5 border border-red-500/20">
+                            <h4 class="text-xs font-semibold uppercase tracking-wider text-red-400 mb-3">Errori</h4>
+                            <p class="text-sm text-[var(--text-main)] leading-relaxed">${r.errors}</p>
                         </div>
+                        ` : ''}
+                        
+                        <!-- Improvements -->
+                        ${r.improvements ? `
+                        <div class="bg-green-500/5 rounded-2xl p-5 border border-green-500/20">
+                            <h4 class="text-xs font-semibold uppercase tracking-wider text-green-400 mb-3">Miglioramenti</h4>
+                            <p class="text-sm text-[var(--text-main)] leading-relaxed">${r.improvements}</p>
+                        </div>
+                        ` : ''}
 
                     </div>
                 </div>
 
-                <!-- Footer Actions -->
-                <div class="flex items-center justify-between px-8 py-5 border-t border-white/5 bg-black/10 gap-3">
-                    <button onclick="if(confirm('Eliminare questa revisione?')) { DataStore.deleteReview(${r.id}); ui.closeModals(); router.review(); }" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-red-400 hover:text-white hover:bg-red-500/20 transition-all border border-red-500/30 hover:border-red-500/50 flex items-center gap-2">
-                        <i class="ph-bold ph-trash text-lg"></i>
+                <!-- Footer Pulito -->
+                <div class="flex items-center justify-between px-8 py-5 border-t border-white/10 gap-3">
+                    <button onclick="if(confirm('Eliminare questa revisione?')) { DataStore.deleteReview(${r.id}); ui.closeModals(); router.review(); }" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-red-400 hover:bg-red-500/10 transition-all flex items-center gap-2">
+                        <i class="ph-bold ph-trash"></i>
                         <span>Elimina</span>
                     </button>
-                    <button onclick="ui.editReview(${r.id});" class="px-6 py-2.5 rounded-xl text-sm font-semibold text-white bg-[var(--accent-blue)] hover:bg-blue-600 shadow-lg shadow-blue-500/20 hover:shadow-blue-500/30 transition-all flex items-center gap-2">
-                        <i class="ph-bold ph-pencil-simple text-lg"></i>
+                    <button onclick="ui.editReview(${r.id});" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-[var(--accent-blue)] hover:bg-blue-600 transition-all flex items-center gap-2">
+                        <i class="ph-bold ph-pencil-simple"></i>
                         <span>Modifica</span>
                     </button>
                 </div>
@@ -4406,13 +3835,13 @@ const ui = {
         ui.openModal('modal-review');
     },
     
-    editReview(id) {
+    editReview(id, presetDate) {
         let r = null; 
         if (id) r = DataStore.data.reviews.find(x => x.id == id);
         const modal = document.getElementById('modal-review'); 
         if (!modal) return;
         
-        modal.innerHTML = ui.renderReviewModalContent(r, true);
+        modal.innerHTML = ui.renderReviewModalContent(r, true, presetDate);
         ui.openModal('modal-review');
     },
     
@@ -4489,7 +3918,7 @@ const ui = {
                             </div>
                             <div>
                                 <label class="block text-[10px] font-bold uppercase text-[var(--text-muted)] mb-2">Categoria</label>
-                                <div class="grid grid-cols-3 gap-3">
+                                <div class="grid grid-cols-4 gap-3">
                                     <button type="button" onclick="ui.setTaskType('Trading', this)" class="type-btn active flex flex-col items-center justify-center gap-2 p-3 rounded-2xl border border-transparent bg-white/5 hover:bg-white/10 transition-all">
                                         <i class="ph-bold ph-chart-line-up text-xl text-[var(--accent-blue)]"></i>
                                         <span class="text-[10px] font-bold">Trading</span>
@@ -4501,6 +3930,10 @@ const ui = {
                                     <button type="button" onclick="ui.setTaskType('Studio', this)" class="type-btn flex flex-col items-center justify-center gap-2 p-3 rounded-2xl border border-transparent bg-white/5 hover:bg-white/10 transition-all text-[var(--text-muted)]">
                                         <i class="ph-bold ph-student text-xl"></i>
                                         <span class="text-[10px] font-bold">Studio</span>
+                                    </button>
+                                    <button type="button" onclick="ui.setTaskType('Altro', this)" class="type-btn flex flex-col items-center justify-center gap-2 p-3 rounded-2xl border border-transparent bg-white/5 hover:bg-white/10 transition-all text-[var(--text-muted)]">
+                                        <i class="ph-bold ph-dots-three text-xl"></i>
+                                        <span class="text-[10px] font-bold">Altro</span>
                                     </button>
                                 </div>
                             </div>
@@ -5202,18 +4635,7 @@ const MobileOptimizer = {
     },
 
     setupPWA() {
-        // Service Worker per PWA
-        if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('/sw.js')
-                .then(() => {
-                    // Service Worker registrato con successo
-                })
-                .catch(() => {
-                    // Registrazione fallita - l'app funziona comunque
-                });
-        }
-
-        // Gestisce l'installazione PWA
+        // PWA installation prompt (senza service worker)
         let deferredPrompt;
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
@@ -5280,7 +4702,321 @@ const MobileOptimizer = {
     }
 };
 
+// ===== MOBILE TOUCH GESTURES & OPTIMIZATIONS =====
+const MobileGestures = {
+    init() {
+        this.setupSwipeToDelete();
+        this.setupPullToRefresh();
+        this.setupLongPressMenu();
+        this.setupModalSwipeDown();
+        this.setupKeyboardOptimization();
+        this.setupHapticFeedback();
+    },
+    
+    // Swipe-to-delete per trade cards
+    setupSwipeToDelete() {
+        let startX = 0, currentX = 0, isDragging = false, targetElement = null;
+        
+        document.addEventListener('touchstart', (e) => {
+            const tradeCard = e.target.closest('[onclick*="showTradeDetail"]');
+            if (tradeCard && window.innerWidth <= 768) {
+                targetElement = tradeCard;
+                startX = e.touches[0].clientX;
+                isDragging = true;
+                tradeCard.style.transition = 'none';
+            }
+        }, { passive: true });
+        
+        document.addEventListener('touchmove', (e) => {
+            if (!isDragging || !targetElement) return;
+            currentX = e.touches[0].clientX;
+            const diff = currentX - startX;
+            
+            // Solo swipe da destra a sinistra
+            if (diff < 0 && diff > -120) {
+                targetElement.style.transform = `translateX(${diff}px)`;
+                targetElement.style.opacity = 1 + (diff / 120) * 0.3;
+            }
+        }, { passive: true });
+        
+        document.addEventListener('touchend', () => {
+            if (!isDragging || !targetElement) return;
+            const diff = currentX - startX;
+            
+            targetElement.style.transition = 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)';
+            
+            if (diff < -80) {
+                // Swipe sufficiente - mostra bottoni delete/edit
+                targetElement.style.transform = 'translateX(-100px)';
+                setTimeout(() => {
+                    if (targetElement) {
+                        targetElement.style.transform = 'translateX(0)';
+                        targetElement.style.opacity = '1';
+                    }
+                }, 2000);
+            } else {
+                // Reset posizione
+                targetElement.style.transform = 'translateX(0)';
+                targetElement.style.opacity = '1';
+            }
+            
+            isDragging = false;
+            targetElement = null;
+            startX = 0;
+            currentX = 0;
+        });
+    },
+    
+    // Pull-to-refresh per journal e dashboard
+    setupPullToRefresh() {
+        let startY = 0, pullDistance = 0, isPulling = false;
+        const mainContent = document.getElementById('main-content');
+        
+        if (!mainContent) return;
+        
+        mainContent.addEventListener('touchstart', (e) => {
+            if (mainContent.scrollTop === 0 && window.innerWidth <= 768) {
+                startY = e.touches[0].clientY;
+                isPulling = true;
+            }
+        }, { passive: true });
+        
+        mainContent.addEventListener('touchmove', (e) => {
+            if (!isPulling) return;
+            pullDistance = e.touches[0].clientY - startY;
+            
+            if (pullDistance > 0 && pullDistance < 100) {
+                e.preventDefault();
+                mainContent.style.transform = `translateY(${pullDistance * 0.5}px)`;
+            }
+        }, { passive: false });
+        
+        mainContent.addEventListener('touchend', () => {
+            if (!isPulling) return;
+            
+            mainContent.style.transition = 'transform 0.3s ease';
+            mainContent.style.transform = 'translateY(0)';
+            
+            if (pullDistance > 60) {
+                // Trigger refresh
+                this.triggerHaptic('medium');
+                setTimeout(() => {
+                    if (router.currentPage === 'journal') router.journal();
+                    if (router.currentPage === 'dashboard') router.dashboard();
+                }, 300);
+            }
+            
+            setTimeout(() => {
+                mainContent.style.transition = '';
+            }, 300);
+            
+            isPulling = false;
+            pullDistance = 0;
+        });
+    },
+    
+    // Long-press menu per trade cards
+    setupLongPressMenu() {
+        let pressTimer = null;
+        
+        document.addEventListener('touchstart', (e) => {
+            const tradeCard = e.target.closest('[onclick*="showTradeDetail"]');
+            if (tradeCard && window.innerWidth <= 768) {
+                pressTimer = setTimeout(() => {
+                    this.triggerHaptic('heavy');
+                    this.showContextMenu(tradeCard, e.touches[0].clientX, e.touches[0].clientY);
+                }, 500);
+            }
+        }, { passive: true });
+        
+        document.addEventListener('touchend', () => {
+            if (pressTimer) {
+                clearTimeout(pressTimer);
+                pressTimer = null;
+            }
+        });
+        
+        document.addEventListener('touchmove', () => {
+            if (pressTimer) {
+                clearTimeout(pressTimer);
+                pressTimer = null;
+            }
+        });
+    },
+    
+    showContextMenu(element, x, y) {
+        // Rimuovi menu precedenti
+        const existingMenu = document.getElementById('context-menu');
+        if (existingMenu) existingMenu.remove();
+        
+        // Estrai ID trade dal onclick
+        const onclickAttr = element.getAttribute('onclick');
+        const tradeId = onclickAttr.match(/showTradeDetail\((\d+)\)/)?.[1];
+        if (!tradeId) return;
+        
+        const menu = document.createElement('div');
+        menu.id = 'context-menu';
+        menu.className = 'fixed z-[200] bg-[var(--bg-card)] border border-white/10 rounded-2xl shadow-2xl overflow-hidden';
+        menu.style.left = `${Math.min(x, window.innerWidth - 200)}px`;
+        menu.style.top = `${Math.min(y, window.innerHeight - 200)}px`;
+        
+        menu.innerHTML = `
+            <div class="flex flex-col">
+                <button onclick="ui.showTradeDetail(${tradeId}); document.getElementById('context-menu').remove();" 
+                        class="px-6 py-4 text-left hover:bg-white/5 flex items-center gap-3 border-b border-white/5">
+                    <i class="ph-bold ph-eye text-blue-500"></i>
+                    <span class="font-bold">Visualizza</span>
+                </button>
+                <button onclick="ui.openEditTradeModal(${tradeId}); document.getElementById('context-menu').remove();" 
+                        class="px-6 py-4 text-left hover:bg-white/5 flex items-center gap-3 border-b border-white/5">
+                    <i class="ph-bold ph-pencil-simple text-yellow-500"></i>
+                    <span class="font-bold">Modifica</span>
+                </button>
+                <button onclick="if(confirm('Eliminare questo trade?')) { DataStore.deleteTrade(${tradeId}); router.journal(); } document.getElementById('context-menu').remove();" 
+                        class="px-6 py-4 text-left hover:bg-white/5 flex items-center gap-3">
+                    <i class="ph-bold ph-trash text-red-500"></i>
+                    <span class="font-bold text-red-500">Elimina</span>
+                </button>
+            </div>
+        `;
+        
+        document.body.appendChild(menu);
+        
+        // Chiudi menu quando tocchi fuori
+        setTimeout(() => {
+            const closeMenu = (e) => {
+                if (!menu.contains(e.target)) {
+                    menu.remove();
+                    document.removeEventListener('touchstart', closeMenu);
+                }
+            };
+            document.addEventListener('touchstart', closeMenu);
+        }, 100);
+    },
+    
+    // Swipe-down per chiudere modal su mobile
+    setupModalSwipeDown() {
+        let startY = 0, currentY = 0, isDragging = false;
+        
+        document.addEventListener('touchstart', (e) => {
+            const modal = e.target.closest('#modal-overlay');
+            const isModalHeader = e.target.closest('#modal-account > div:first-child, #modal-trade > div:first-child');
+            
+            if (modal && isModalHeader && window.innerWidth <= 768) {
+                const modalContent = document.querySelector('#modal-account, #modal-trade');
+                if (modalContent && modalContent.scrollTop === 0) {
+                    startY = e.touches[0].clientY;
+                    isDragging = true;
+                }
+            }
+        }, { passive: true });
+        
+        document.addEventListener('touchmove', (e) => {
+            if (!isDragging) return;
+            currentY = e.touches[0].clientY;
+            const diff = currentY - startY;
+            
+            const modalContent = document.querySelector('#modal-account, #modal-trade');
+            if (diff > 0 && diff < 200 && modalContent) {
+                modalContent.style.transform = `translateY(${diff}px)`;
+                modalContent.style.transition = 'none';
+                const overlay = document.getElementById('modal-overlay');
+                if (overlay) {
+                    overlay.style.opacity = 1 - (diff / 200) * 0.5;
+                }
+            }
+        }, { passive: true });
+        
+        document.addEventListener('touchend', () => {
+            if (!isDragging) return;
+            const diff = currentY - startY;
+            const modalContent = document.querySelector('#modal-account, #modal-trade');
+            const overlay = document.getElementById('modal-overlay');
+            
+            if (modalContent) {
+                modalContent.style.transition = 'transform 0.3s ease';
+                
+                if (diff > 100) {
+                    // Chiudi modal
+                    modalContent.style.transform = 'translateY(100vh)';
+                    setTimeout(() => ui.closeModals(), 200);
+                } else {
+                    // Reset posizione
+                    modalContent.style.transform = 'translateY(0)';
+                    if (overlay) overlay.style.opacity = '1';
+                }
+            }
+            
+            isDragging = false;
+            startY = 0;
+            currentY = 0;
+        });
+    },
+    
+    // Ottimizzazione tastiera virtuale
+    setupKeyboardOptimization() {
+        if (window.visualViewport) {
+            let lastHeight = window.visualViewport.height;
+            
+            window.visualViewport.addEventListener('resize', () => {
+                const currentHeight = window.visualViewport.height;
+                const diff = lastHeight - currentHeight;
+                
+                // Tastiera aperta
+                if (diff > 100) {
+                    document.body.style.paddingBottom = `${diff}px`;
+                    
+                    // Scroll al campo in focus
+                    setTimeout(() => {
+                        const activeEl = document.activeElement;
+                        if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA')) {
+                            activeEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }
+                    }, 100);
+                } else {
+                    // Tastiera chiusa
+                    document.body.style.paddingBottom = '0px';
+                }
+                
+                lastHeight = currentHeight;
+            });
+        }
+    },
+    
+    // Haptic feedback per azioni importanti
+    triggerHaptic(type = 'light') {
+        if ('vibrate' in navigator && window.innerWidth <= 768) {
+            const patterns = {
+                light: 10,
+                medium: 20,
+                heavy: [30, 10, 30]
+            };
+            navigator.vibrate(patterns[type] || patterns.light);
+        }
+    },
+    
+    setupHapticFeedback() {
+        // Haptic su bottoni importanti
+        document.addEventListener('click', (e) => {
+            const button = e.target.closest('button');
+            if (button && window.innerWidth <= 768) {
+                const isDelete = button.querySelector('.ph-trash') || button.classList.contains('text-red-500');
+                const isSuccess = button.classList.contains('bg-green-500') || button.textContent.includes('Salva');
+                
+                if (isDelete) {
+                    this.triggerHaptic('heavy');
+                } else if (isSuccess) {
+                    this.triggerHaptic('medium');
+                } else {
+                    this.triggerHaptic('light');
+                }
+            }
+        }, { passive: true });
+    }
+};
+
 document.addEventListener('DOMContentLoaded', () => {
     ui.init();
     MobileOptimizer.init();
+    MobileGestures.init();
 });
